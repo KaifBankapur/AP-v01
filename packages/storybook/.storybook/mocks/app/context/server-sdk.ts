@@ -1,6 +1,6 @@
 const providers = [
-  "opencode",
-  "opencode-go",
+  "autopilot",
+  "autopilot-go",
   "anthropic",
   "openai",
   "google",

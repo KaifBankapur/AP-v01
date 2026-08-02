@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Autopilot
+Exec=/opt/Autopilot/ai.autopilot.desktop %U
+Terminal=false
+Type=Application
+Icon=ai.autopilot.desktop
+StartupWMClass=ai.autopilot.desktop
+NoDisplay=true
+Comment=Open source AI coding agent
+Categories=Development;

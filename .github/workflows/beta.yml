@@ -24,14 +24,14 @@ jobs:
         id: setup-git-committer
         uses: ./.github/actions/setup-git-committer
         with:
-          opencode-app-id: ${{ vars.OPENCODE_APP_ID }}
-          opencode-app-secret: ${{ secrets.OPENCODE_APP_SECRET }}
+          autopilot-app-id: ${{ vars.AUTOPILOT_APP_ID }}
+          autopilot-app-secret: ${{ secrets.AUTOPILOT_APP_SECRET }}
 
-      - name: Install OpenCode
-        run: bun i -g opencode-ai
+      - name: Install Autopilot
+        run: bun i -g autopilot-ai
 
       - name: Sync beta branch
         env:
           GH_TOKEN: ${{ steps.setup-git-committer.outputs.token }}
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          AUTOPILOT_API_KEY: ${{ secrets.AUTOPILOT_API_KEY }}
         run: bun script/beta.ts

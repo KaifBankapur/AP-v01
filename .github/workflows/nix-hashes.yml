@@ -104,8 +104,8 @@ jobs:
       - name: Setup git committer
         uses: ./.github/actions/setup-git-committer
         with:
-          opencode-app-id: ${{ vars.OPENCODE_APP_ID }}
-          opencode-app-secret: ${{ secrets.OPENCODE_APP_SECRET }}
+          autopilot-app-id: ${{ vars.AUTOPILOT_APP_ID }}
+          autopilot-app-secret: ${{ secrets.AUTOPILOT_APP_SECRET }}
 
       - name: Pull latest changes
         run: |

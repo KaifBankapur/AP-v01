@@ -4,6 +4,6 @@ import { $ } from "bun"
 
 await $`bun ./packages/sdk/js/script/build.ts`
 
-await $`bun dev generate > ../sdk/openapi.json`.cwd("packages/opencode")
+await $`bun dev generate > ../sdk/openapi.json`.cwd("packages/autopilot")
 
-await $`./script/format.ts`
+await $`bun ./script/format.ts`

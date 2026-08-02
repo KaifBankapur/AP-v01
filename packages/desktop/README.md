@@ -1,6 +1,6 @@
-# OpenCode Desktop
+# Autopilot Desktop
 
-The OpenCode Desktop app, built with Electron.
+The Autopilot Desktop app, built with Electron.
 
 ## Development
 
