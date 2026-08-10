@@ -15,8 +15,7 @@ import path from "path"
 import { fileURLToPath } from "url"
 import { useLocal } from "../../context/local"
 import { Flag } from "@autopilot-ai/core/flag/flag"
-import { tint, useTheme } from "../../context/theme"
-import { EmptyBorder, SplitBorder } from "../../ui/border"
+import { useTheme } from "../../context/theme"
 import { useTuiPaths, useTuiTerminalEnvironment } from "../../context/runtime"
 import { useClipboard } from "../../context/clipboard"
 import { Spinner } from "../spinner"
@@ -50,6 +49,7 @@ import { useKV } from "../../context/kv"
 import { createFadeIn } from "../../util/signal"
 import { DialogSkill } from "../dialog-skill"
 import { DialogWorkspaceUnavailable } from "../dialog-workspace-unavailable"
+import { DialogAgent } from "../dialog-agent"
 import { useArgs } from "../../context/args"
 import { AUTOPILOT_BASE_MODE, useBindings, useCommandShortcut, useLeaderActive, useAutopilotKeymap } from "../../keymap"
 import { useTuiConfig } from "../../config"
@@ -964,6 +964,41 @@ export function Prompt(props: PromptProps) {
       void exit()
       return true
     }
+
+    // /modes switches the active operating mode through the same local.agent
+    // API used by the Tab key and UI buttons, so all paths stay in sync.
+    const modesMatch = trimmed.match(/^\/modes(?:\s+(.+))?$/)
+    if (modesMatch) {
+      const modeName = modesMatch[1]?.trim()
+      if (modeName) {
+        const mode = local.agent.list().find((agent) => agent.name === modeName)
+        if (mode) {
+          local.agent.set(mode.name)
+          toast.show({
+            variant: "success",
+            message: `Switched to ${Locale.titlecase(mode.name)} mode`,
+            duration: 2000,
+          })
+        } else {
+          const modes = local.agent.list()
+          toast.show({
+            variant: "warning",
+            title: `Unknown mode: ${modeName}`,
+            message: ["Available modes:", ...modes.map((agent) => `• ${Locale.titlecase(agent.name)}`)].join("\n"),
+            duration: 6000,
+          })
+        }
+      } else {
+        dialog.replace(() => <DialogAgent title="Select mode" />)
+      }
+      input.extmarks.clear()
+      setStore("prompt", { input: "", parts: [] })
+      setStore("extmarkToPartIndex", new Map())
+      props.onSubmit?.()
+      input.clear()
+      return true
+    }
+
     const selectedModel = local.model.current()
     if (!selectedModel) {
       void promptModelWarning()
@@ -1305,8 +1340,6 @@ export function Prompt(props: PromptProps) {
     () => !!local.agent.current() && store.mode === "normal" && showVariant(),
     animationsEnabled,
   )
-  const borderHighlight = createMemo(() => tint(theme.border, highlight(), agentMetaAlpha()))
-
   const placeholderText = createMemo(() => {
     if (props.showPlaceholder === false) return undefined
     if (store.mode === "shell") {
@@ -1349,21 +1382,18 @@ export function Prompt(props: PromptProps) {
       <box ref={(r: BoxRenderable) => (anchor = r)} visible={props.visible !== false} width="100%">
         <box
           width="100%"
-          border={["left"]}
-          borderColor={borderHighlight()}
-          customBorderChars={{
-            ...SplitBorder.customBorderChars,
-            bottomLeft: "╹",
-          }}
+          border
+          borderStyle="rounded"
+          borderColor={theme.borderSubtle}
+          backgroundColor={theme.backgroundElement}
         >
           <box
             paddingLeft={2}
             paddingRight={2}
-            paddingTop={1}
             flexShrink={0}
-            backgroundColor={theme.backgroundElement}
             flexGrow={1}
             width="100%"
+            backgroundColor={theme.backgroundElement}
           >
             <textarea
               width="100%"
@@ -1443,6 +1473,7 @@ export function Prompt(props: PromptProps) {
                 <Show when={local.agent.current()} fallback={<box height={1} />}>
                   {(agent) => (
                     <>
+                      <text fg={fadeColor(highlight(), agentMetaAlpha())}>•</text>
                       <text fg={fadeColor(highlight(), agentMetaAlpha())}>
                         {store.mode === "shell" ? "Shell" : Locale.titlecase(agent().name)}
                       </text>
@@ -1481,33 +1512,7 @@ export function Prompt(props: PromptProps) {
             </box>
           </box>
         </box>
-        <box
-          height={1}
-          border={["left"]}
-          borderColor={borderHighlight()}
-          customBorderChars={{
-            ...EmptyBorder,
-            vertical: theme.backgroundElement.a !== 0 ? "╹" : " ",
-          }}
-        >
-          <box
-            height={1}
-            border={["bottom"]}
-            borderColor={theme.backgroundElement}
-            customBorderChars={
-              theme.backgroundElement.a !== 0
-                ? {
-                    ...EmptyBorder,
-                    horizontal: "▀",
-                  }
-                : {
-                    ...EmptyBorder,
-                    horizontal: " ",
-                  }
-            }
-          />
-        </box>
-        <box width="100%" flexDirection="row" justifyContent="space-between">
+        <box width="100%" marginLeft={3} flexDirection="row" justifyContent="space-between">
           <Switch>
             <Match when={status().type !== "idle"}>
               <box
@@ -1517,11 +1522,9 @@ export function Prompt(props: PromptProps) {
                 justifyContent={status().type === "retry" ? "space-between" : "flex-start"}
               >
                 <box flexShrink={0} flexDirection="row" gap={1}>
-                  <box marginLeft={1}>
-                    <Show when={kv.get("animations_enabled", true)} fallback={<text fg={theme.textMuted}>[⋯]</text>}>
-                      <spinner color={spinnerDef().color} frames={spinnerDef().frames} interval={40} />
-                    </Show>
-                  </box>
+                  <Show when={kv.get("animations_enabled", true)} fallback={<text fg={theme.textMuted}>[⋯]</text>}>
+                    <spinner color={spinnerDef().color} frames={spinnerDef().frames} interval={40} />
+                  </Show>
                   <box flexDirection="row" gap={1} flexShrink={0}>
                     {(() => {
                       const retry = createMemo(() => {
