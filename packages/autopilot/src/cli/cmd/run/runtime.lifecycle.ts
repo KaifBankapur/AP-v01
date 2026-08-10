@@ -25,6 +25,7 @@ import type {
   QuestionReject,
   QuestionReply,
   RunAgent,
+  RunExecutionMode,
   RunInput,
   RunPrompt,
   RunResource,
@@ -32,7 +33,7 @@ import type {
 } from "./types"
 import { formatModelLabel } from "./variant.shared"
 
-const FOOTER_HEIGHT = 4
+const FOOTER_HEIGHT = 6
 
 type SplashState = {
   entry: boolean
@@ -72,6 +73,9 @@ export type LifecycleInput = {
   onCycleVariant?: () => CycleResult | void
   onModelSelect?: (model: NonNullable<RunInput["model"]>) => CycleResult | void | Promise<CycleResult | void>
   onVariantSelect?: (variant: string | undefined) => CycleResult | void | Promise<CycleResult | void>
+  executionMode: () => RunExecutionMode
+  onExecutionMode?: (mode: RunExecutionMode) => void | Promise<void>
+  onExecutionStatus?: () => string | void | Promise<string | void>
   onInterrupt?: () => void
   onBackground?: () => void
   onSubagentSelect?: (sessionID: string | undefined) => void
@@ -252,6 +256,9 @@ export async function createRuntimeLifecycle(input: LifecycleInput): Promise<Lif
       onCycleVariant: input.onCycleVariant,
       onModelSelect: input.onModelSelect,
       onVariantSelect: input.onVariantSelect,
+      executionMode: input.executionMode,
+      onExecutionMode: input.onExecutionMode,
+      onExecutionStatus: input.onExecutionStatus,
       onInterrupt: input.onInterrupt,
       onBackground: input.onBackground,
       onEditorOpen: async ({ value }) => {

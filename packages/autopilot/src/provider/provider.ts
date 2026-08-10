@@ -1,6 +1,9 @@
 import { LayerNode } from "@autopilot-ai/core/effect/layer-node"
 import os from "os"
 import { ConfigV1 } from "@autopilot-ai/core/v1/config/config"
+import { ConfigLocal } from "@autopilot-ai/core/v1/config/local"
+import { OllamaDaemon } from "@autopilot-ai/local"
+import { AirLLMBridge } from "@autopilot-ai/local"
 import fuzzysort from "fuzzysort"
 import { Config } from "@/config/config"
 import { mapValues, mergeDeep, omit, pickBy, sortBy } from "remeda"
@@ -18,7 +21,7 @@ import { iife } from "@/util/iife"
 import { Global } from "@autopilot-ai/core/global"
 import path from "path"
 import { pathToFileURL } from "url"
-import { Effect, Layer, Context, Schema, Types } from "effect"
+import { Effect, Layer, Context, Schema, Types, Option } from "effect"
 import { EffectBridge } from "@/effect/bridge"
 import { InstanceState } from "@/effect/instance-state"
 import { EffectPromise } from "@/effect/promise"
@@ -959,6 +962,99 @@ function custom(dep: CustomDep): Record<string, CustomLoader> {
         options,
       }
     }),
+    // The ollama loader merges last so an installed local daemon never shadows
+    // configured/credentialed cloud providers when defaultModel picks the first
+    // available provider.
+    ollama: Effect.fnUntraced(function* () {
+      const cfg = yield* dep.config()
+      const local = { ...(ConfigLocal.defaults.ollama ?? {}), ...(cfg.local?.ollama ?? {}) }
+      const endpoint = (local.endpoint ?? OllamaDaemon.DEFAULT_BASE_URL).replace(/\/+$/, "")
+      return {
+        autoload: true,
+        options: { apiKey: "ollama", baseURL: `${endpoint}/v1` },
+        async discoverModels(): Promise<Record<string, Model>> {
+          try {
+            const models: Record<string, Model> = {}
+            const tags = await ollamaTags(endpoint)
+            const vision = await ollamaVisionNames(tags, endpoint)
+            for (const tag of tags) {
+              models[tag.name] = {
+                id: ModelV2.ID.make(tag.name),
+                providerID: ProviderV2.ID.make("ollama"),
+                name: tag.name,
+                family: "",
+                api: { id: tag.name, url: `${endpoint}/v1`, npm: "@ai-sdk/openai-compatible" },
+                status: "active",
+                headers: {},
+                options: {},
+                cost: { input: 0, output: 0, cache: { read: 0, write: 0 } },
+                limit: { context: 0, output: 0 },
+                capabilities: {
+                  temperature: true,
+                  reasoning: false,
+                  attachment: false,
+                  toolcall: true,
+                  input: { text: true, audio: false, image: vision.has(tag.name), video: false, pdf: false },
+                  output: { text: true, audio: false, image: false, video: false, pdf: false },
+                  interleaved: false,
+                },
+                release_date: "",
+                variants: {},
+              }
+            }
+            return models
+          } catch {
+            return {}
+          }
+        },
+      }
+    }),
+    // The airllm loader merges last so a reachable AirLLM bridge never shadows
+    // configured/credentialed cloud providers when defaultModel picks the first
+    // available provider. An unreachable bridge reports no models, so the router
+    // produces a typed `unavailable` decision instead of inventing a fallback.
+    airllm: Effect.fnUntraced(function* () {
+      const cfg = yield* dep.config()
+      const airllm = { ...(ConfigLocal.defaults.airllm ?? {}), ...(cfg.local?.airllm ?? {}) }
+      const endpoint = (airllm.endpoint ?? AirLLMBridge.DEFAULT_BASE_URL).replace(/\/+$/, "")
+      return {
+        autoload: true,
+        options: { apiKey: "airllm", baseURL: endpoint },
+        async discoverModels(): Promise<Record<string, Model>> {
+          try {
+            const models: Record<string, Model> = {}
+            for (const tag of await airllmModels(endpoint)) {
+              models[tag.id] = {
+                id: ModelV2.ID.make(tag.id),
+                providerID: ProviderV2.ID.make("airllm"),
+                name: tag.id,
+                family: "",
+                api: { id: tag.id, url: endpoint, npm: "@ai-sdk/openai-compatible" },
+                status: "active",
+                headers: {},
+                options: {},
+                cost: { input: 0, output: 0, cache: { read: 0, write: 0 } },
+                limit: { context: 0, output: 0 },
+                capabilities: {
+                  temperature: true,
+                  reasoning: false,
+                  attachment: false,
+                  toolcall: true,
+                  input: { text: true, audio: false, image: false, video: false, pdf: false },
+                  output: { text: true, audio: false, image: false, video: false, pdf: false },
+                  interleaved: false,
+                },
+                release_date: "",
+                variants: {},
+              }
+            }
+            return models
+          } catch {
+            return {}
+          }
+        },
+      }
+    }),
   }
 }
 
@@ -1146,6 +1242,7 @@ export type DefaultModelError = ModelNotFoundError | NoProvidersError | NoModels
 export type Error = ModelNotFoundError | InitError | NoProvidersError | NoModelsError
 
 export interface Interface {
+  readonly invalidate: () => Effect.Effect<void>
   readonly list: () => Effect.Effect<Record<ProviderV2.ID, Info>>
   readonly getProvider: (providerID: ProviderV2.ID) => Effect.Effect<Info>
   readonly getModel: (providerID: ProviderV2.ID, modelID: ModelV2.ID) => Effect.Effect<Model, ModelNotFoundError>
@@ -1324,6 +1421,52 @@ function modelSuggestions(provider: Info | undefined, modelID: ModelV2.ID, enabl
     .map((item) => item.id)
 }
 
+async function ollamaTags(endpoint: string): Promise<readonly OllamaDaemon.Tag[]> {
+  const res = await fetch(`${endpoint}/api/tags`, { signal: AbortSignal.timeout(3_000) })
+  if (res.status !== 200) return []
+  const data: unknown = await res.json()
+  return Schema.decodeUnknownOption(OllamaDaemon.Tags)(data).pipe(
+    Option.map((tags) => tags.models),
+    Option.getOrElse(() => []),
+  )
+}
+
+async function ollamaShow(name: string, endpoint: string): Promise<OllamaDaemon.Show | undefined> {
+  const res = await fetch(`${endpoint}/api/show`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name }),
+    signal: AbortSignal.timeout(3_000),
+  })
+  if (res.status !== 200) return undefined
+  const data: unknown = await res.json()
+  return Schema.decodeUnknownOption(OllamaDaemon.Show)(data).pipe(Option.getOrUndefined)
+}
+
+async function ollamaVisionNames(
+  tags: readonly OllamaDaemon.Tag[],
+  endpoint: string,
+): Promise<Set<string>> {
+  const names = new Set<string>()
+  for (const tag of tags) {
+    const show = await ollamaShow(tag.name, endpoint)
+    if (show && (show.capabilities?.includes("vision") || show.model_info?.["vision"] === true)) {
+      names.add(tag.name)
+    }
+  }
+  return names
+}
+
+async function airllmModels(endpoint: string): Promise<readonly AirLLMBridge.Model[]> {
+  const res = await fetch(`${endpoint}/models`, { signal: AbortSignal.timeout(3_000) })
+  if (res.status !== 200) return []
+  const data: unknown = await res.json()
+  return Schema.decodeUnknownOption(AirLLMBridge.Models)(data).pipe(
+    Option.map((list) => list.data),
+    Option.getOrElse(() => []),
+  )
+}
+
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -1341,6 +1484,13 @@ const layer = Layer.effect(
         const cfg = yield* config.get()
         const modelsDev = yield* modelsDevSvc.get()
         const catalog = mapValues(modelsDev, fromModelsDevProvider)
+        // Seed the local Ollama provider so its custom loader can merge in the
+        // daemon's installed models as a first-class provider (model selector,
+        // v1 session execution, config overrides all flow through the same path).
+        const ollamaID = ProviderV2.ID.make("ollama")
+        catalog[ollamaID] = { id: ollamaID, source: "custom", name: "Ollama", env: [], options: {}, models: {} }
+        const airllmID = ProviderV2.ID.make("airllm")
+        catalog[airllmID] = { id: airllmID, source: "custom", name: "AirLLM", env: [], options: {}, models: {} }
         const database = mapValues(catalog, toPublicInfo)
 
         const providers: Record<ProviderV2.ID, Info> = {} as Record<ProviderV2.ID, Info>
@@ -1589,18 +1739,20 @@ const layer = Layer.effect(
           mergeProvider(providerID, partial)
         }
 
-        const gitlab = ProviderV2.ID.make("gitlab")
-        if (discoveryLoaders[gitlab] && providers[gitlab] && isProviderAllowed(gitlab)) {
-          yield* Effect.promise(async () => {
-            try {
-              const discovered = await discoveryLoaders[gitlab]()
-              for (const [modelID, model] of Object.entries(discovered)) {
-                if (!providers[gitlab].models[modelID]) {
-                  providers[gitlab].models[modelID] = model
+        for (const [id, loader] of Object.entries(discoveryLoaders)) {
+          const providerID = ProviderV2.ID.make(id)
+          if (providers[providerID] && isProviderAllowed(providerID)) {
+            yield* Effect.promise(async () => {
+              try {
+                const discovered = await loader()
+                for (const [modelID, model] of Object.entries(discovered)) {
+                  if (!providers[providerID].models[modelID]) {
+                    providers[providerID].models[modelID] = model
+                  }
                 }
-              }
-            } catch (e) {}
-          })
+              } catch (e) {}
+            })
+          }
         }
 
         for (const [id, provider] of Object.entries(providers)) {
@@ -1662,6 +1814,11 @@ const layer = Layer.effect(
         }
       }),
     )
+
+    // Drop the cached provider state so the next read rebuilds it, re-running
+    // live discovery (e.g. Ollama/AirLLM daemon probes) instead of returning
+    // stale models from instance start.
+    const invalidate = Effect.fn("Provider.invalidate")(() => InstanceState.invalidate(state))
 
     const list = Effect.fn("Provider.list")(() => InstanceState.use(state, (s) => s.providers))
 
@@ -1974,7 +2131,7 @@ const layer = Layer.effect(
       }
     })
 
-    return Service.of({ list, getProvider, getModel, getLanguage, closest, getSmallModel, defaultModel })
+    return Service.of({ invalidate, list, getProvider, getModel, getLanguage, closest, getSmallModel, defaultModel })
   }),
 )
 

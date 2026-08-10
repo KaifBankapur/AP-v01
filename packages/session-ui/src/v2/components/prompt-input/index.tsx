@@ -560,6 +560,9 @@ export function PromptInputV2Select(props: {
           aria-label={props.title}
         >
           {props.currentIcon}
+          <Show when={props.options.find((option) => option.id === props.current)?.tone}>
+            {(tone) => <span class="size-2 shrink-0 rounded-full" style={{ "background-color": tone() }} />}
+          </Show>
           <span class="truncate capitalize leading-5">
             {props.options.find((option) => option.id === props.current)?.label ?? props.current}
           </span>
@@ -573,6 +576,9 @@ export function PromptInputV2Select(props: {
               <For each={props.options}>
                 {(option) => (
                   <MenuV2.RadioItem value={option.id} class="capitalize" closeOnSelect>
+                    <Show when={option.tone}>
+                      {(tone) => <span class="size-2 shrink-0 rounded-full" style={{ "background-color": tone() }} />}
+                    </Show>
                     {option.label}
                   </MenuV2.RadioItem>
                 )}

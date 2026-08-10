@@ -5,6 +5,7 @@ import { SessionV1 } from "@autopilot-ai/core/v1/session"
 import path from "path"
 import { tool, type ModelMessage } from "ai"
 import { Cause, Effect, Exit, Fiber, Layer, Stream } from "effect"
+import { NamedError } from "@autopilot-ai/core/util/error"
 import { InstanceRef } from "../../src/effect/instance-ref"
 import { HttpClientRequest, HttpClientResponse } from "effect/unstable/http"
 import z from "zod"
@@ -2109,6 +2110,61 @@ describe("session.llm.stream", () => {
             options: { apiKey: "test-google-key", baseURL: `${state.server!.url.origin}/v1beta` },
           },
         },
+      }),
+    },
+  )
+})
+
+describe("session.llm local-mode gate", () => {
+  it.instance(
+    "rejects a cloud model stream in local mode before any request",
+    () =>
+      Effect.gen(function* () {
+        const fixture = loadFixture("openai", "gpt-5.2")
+        const resolved = yield* Provider.use.getModel(
+          ProviderV2.ID.make("openai"),
+          ModelV2.ID.make(fixture.model.id),
+        )
+        const sessionID = SessionID.make("session-test-local-gate")
+        const agent = {
+          name: "test",
+          mode: "primary",
+          options: {},
+          permission: [{ permission: "*", pattern: "*", action: "allow" }],
+        } satisfies Agent.Info
+        const user = {
+          id: MessageID.make("msg_user-local-gate"),
+          sessionID,
+          role: "user",
+          time: { created: Date.now() },
+          agent: agent.name,
+          model: { providerID: ProviderV2.ID.make("openai"), modelID: resolved.id },
+        } satisfies SessionV1.User
+
+        const exit = yield* drain({
+          user,
+          sessionID,
+          model: resolved,
+          agent,
+          system: ["You are a helpful assistant."],
+          messages: [{ role: "user", content: "Hello" }],
+          tools: {},
+        }).pipe(Effect.exit)
+
+        expect(Exit.isFailure(exit)).toBe(true)
+        if (Exit.isFailure(exit)) {
+          const err = Cause.squash(exit.cause)
+          expect(NamedError.Unknown.isInstance(err)).toBe(true)
+          if (NamedError.Unknown.isInstance(err)) {
+            expect(err.data.message).toContain("Local mode")
+            expect(err.data.message).toContain("not eligible in local mode")
+          }
+        }
+      }),
+    {
+      config: () => ({
+        ...openAIConfig(loadFixture("openai", "gpt-5.2").model, "https://local-gate.test/v1"),
+        local: { mode: "local", enabled: true },
       }),
     },
   )

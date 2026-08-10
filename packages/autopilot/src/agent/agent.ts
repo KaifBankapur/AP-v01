@@ -10,8 +10,11 @@ import { Auth } from "../auth"
 import { ProviderTransform } from "@/provider/transform"
 
 import PROMPT_GENERATE from "./generate.txt"
+import PROMPT_ASK from "./prompt/ask.txt"
 import PROMPT_COMPACTION from "./prompt/compaction.txt"
+import PROMPT_DEBUG from "./prompt/debug.txt"
 import PROMPT_EXPLORE from "./prompt/explore.txt"
+import PROMPT_MULTITASK from "./prompt/multitask.txt"
 import PROMPT_SUMMARY from "./prompt/summary.txt"
 import PROMPT_TITLE from "./prompt/title.txt"
 import { Permission } from "@/permission"
@@ -152,6 +155,7 @@ const layer = Layer.effect(
             ),
             mode: "primary",
             native: true,
+            color: "#16A34A",
           },
           plan: {
             name: "plan",
@@ -178,6 +182,69 @@ const layer = Layer.effect(
             ),
             mode: "primary",
             native: true,
+            color: "#F59E0B",
+          },
+          ask: {
+            name: "ask",
+            description:
+              "Ask mode. Answers questions about the codebase and about software concepts. Never edits files and never runs state-changing commands.",
+            options: {},
+            permission: Permission.merge(
+              defaults,
+              Permission.fromConfig({
+                "*": "deny",
+                grep: "allow",
+                glob: "allow",
+                list: "allow",
+                webfetch: "allow",
+                websearch: "allow",
+                read: "allow",
+                external_directory: readonlyExternalDirectory,
+              }),
+              user,
+            ),
+            mode: "primary",
+            native: true,
+            color: "#2563EB",
+            prompt: PROMPT_ASK,
+          },
+          debug: {
+            name: "debug",
+            description:
+              "Debug mode. Diagnoses failures by reading code and running builds and tests. Never edits files; hands a concrete fix plan to Build.",
+            options: {},
+            permission: Permission.merge(
+              defaults,
+              Permission.fromConfig({
+                question: "allow",
+                edit: {
+                  "*": "deny",
+                },
+              }),
+              user,
+            ),
+            mode: "primary",
+            native: true,
+            color: "#DC2626",
+            prompt: PROMPT_DEBUG,
+          },
+          multitask: {
+            name: "multitask",
+            description:
+              "Multitask mode. Orchestrates large requests by decomposing them into independent workstreams, executing them in parallel, and integrating the results.",
+            options: {},
+            permission: Permission.merge(
+              defaults,
+              Permission.fromConfig({
+                question: "allow",
+                plan_enter: "allow",
+              }),
+              user,
+            ),
+            mode: "primary",
+            native: true,
+            color: "#7C3AED",
+            prompt: PROMPT_MULTITASK,
           },
           general: {
             name: "general",

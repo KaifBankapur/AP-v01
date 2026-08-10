@@ -10,6 +10,9 @@ import { PositiveInt, statics } from "./schema"
 export const ID = Schema.String.pipe(Schema.brand("AgentV2.ID"))
 export type ID = typeof ID.Type
 
+export const PrimaryModes = ["ask", "plan", "build", "debug", "multitask"] as const
+export type PrimaryMode = (typeof PrimaryModes)[number]
+
 export const Color = Schema.Union([
   Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/)),
   Schema.Literals(["primary", "secondary", "accent", "success", "warning", "error", "info"]),

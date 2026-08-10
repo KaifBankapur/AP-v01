@@ -47,18 +47,18 @@
     "vite-plugin-solid": "catalog:"
   },
   "dependencies": {
-    "@corvu/drawer": "catalog:",
-    "@dnd-kit/abstract": "0.5.0",
-    "@dnd-kit/dom": "0.5.0",
-    "@dnd-kit/helpers": "0.5.0",
-    "@dnd-kit/solid": "0.5.0",
-    "@kobalte/core": "catalog:",
     "@autopilot-ai/client": "file:vendor/autopilot-ai-client-1.17.13-v2.tgz",
     "@autopilot-ai/core": "workspace:*",
     "@autopilot-ai/schema": "workspace:*",
     "@autopilot-ai/sdk": "workspace:*",
     "@autopilot-ai/session-ui": "workspace:*",
     "@autopilot-ai/ui": "workspace:*",
+    "@corvu/drawer": "catalog:",
+    "@dnd-kit/abstract": "0.5.0",
+    "@dnd-kit/dom": "0.5.0",
+    "@dnd-kit/helpers": "0.5.0",
+    "@dnd-kit/solid": "0.5.0",
+    "@kobalte/core": "catalog:",
     "@pierre/trees": "1.0.0-beta.4",
     "@sentry/solid": "catalog:",
     "@shikijs/transformers": "3.9.2",
@@ -79,6 +79,8 @@
     "@tanstack/solid-query": "5.91.4",
     "@tanstack/solid-virtual": "catalog:",
     "@thisbeyond/solid-dnd": "0.7.5",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
     "diff": "catalog:",
     "effect": "catalog:",
     "fuzzysort": "catalog:",
@@ -91,6 +93,7 @@
     "solid-js": "catalog:",
     "solid-list": "catalog:",
     "solid-presence": "0.2.0",
+    "tailwind-merge": "3.6.0",
     "tailwindcss": "catalog:"
   }
 }

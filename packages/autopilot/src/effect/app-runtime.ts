@@ -14,6 +14,7 @@ import { Snapshot } from "@/snapshot"
 import { Plugin } from "@/plugin"
 import { ModelsDev } from "@autopilot-ai/core/models-dev"
 import { Provider } from "@/provider/provider"
+import { Local } from "@/local/local"
 import { ProviderAuth } from "@/provider/auth"
 import { Agent } from "@/agent/agent"
 import { Skill } from "@/skill"
@@ -68,6 +69,7 @@ export const AppLayer = AppNodeBuilderV1.build(
     Snapshot.node,
     Plugin.node,
     ModelsDev.node,
+    Local.node,
     Provider.node,
     ProviderAuth.node,
     Agent.node,

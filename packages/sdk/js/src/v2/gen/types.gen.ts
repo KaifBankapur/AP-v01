@@ -78,6 +78,7 @@ export type Event =
   | EventMcpToolsChanged
   | EventMcpBrowserOpenFailed
   | EventCommandExecuted
+  | EventLocalModeUpdated
   | EventProjectUpdated
   | EventSessionStatus
   | EventSessionIdle
@@ -1478,6 +1479,13 @@ export type GlobalEvent = {
       }
     | {
         id: string
+        type: "local.mode.updated"
+        properties: {
+          mode: "cloud" | "local" | "hybrid"
+        }
+      }
+    | {
+        id: string
         type: "project.updated"
         properties: {
           id: string
@@ -1993,6 +2001,7 @@ export type Config = {
               }
             }
       }
+  local?: ConfigLocal
   instructions?: Array<string>
   layout?: LayoutConfig
   permission?: PermissionConfig
@@ -2922,6 +2931,7 @@ export type V2Event =
   | McpToolsChanged
   | McpBrowserOpenFailed
   | CommandExecuted
+  | LocalModeUpdated
   | ProjectUpdated
   | SessionStatus2
   | SessionIdle
@@ -3830,6 +3840,83 @@ export type ConfigV2ReferenceLocal = {
   path: string
   description?: string
   hidden?: boolean
+}
+
+export type ConfigLocalOllama = {
+  endpoint?: string
+  autoStart?: boolean
+  keepAliveSeconds?: number
+  numThread?: number
+  ramLimitMb?: number
+  vramLimitMb?: number
+}
+
+export type ConfigLocalAirLlm = {
+  endpoint?: string
+  managed?: boolean
+  model?: string
+  compression?: "none" | "4bit" | "8bit"
+  context?: number
+  pythonBin?: string
+  gpu?: number
+  cpuThreads?: number
+  ramLimitMb?: number
+  vramLimitMb?: number
+}
+
+export type ConfigLocalRoles = {
+  planner?: string
+  coder?: string
+  reviewer?: string
+}
+
+export type ConfigLocalExecutionRole = {
+  preferred?: Array<string>
+}
+
+export type ConfigLocalFallback = {
+  enabled?: boolean
+  graceMs?: number
+  minFailures?: number
+  windowMs?: number
+  onAuthFailure?: boolean
+  autoRecover?: boolean
+  probeIntervalMs?: number
+  recoverStableMs?: number
+}
+
+export type ConfigLocalRouting = {
+  auto?: boolean
+  hybrid?: boolean
+  fallback?: ConfigLocalFallback
+}
+
+export type ConfigLocalLimits = {
+  maxContextTokens?: number
+  maxOutputTokens?: number
+}
+
+export type ConfigLocalContextManager = {
+  enabled?: boolean
+  endpoint?: string
+  autoStart?: boolean
+  maxContextTokens?: number
+  snapshotInterval?: number
+  trace?: boolean
+}
+
+export type ConfigLocal = {
+  mode?: "cloud" | "local" | "hybrid"
+  enabled?: boolean
+  ollama?: ConfigLocalOllama
+  airllm?: ConfigLocalAirLlm
+  roles?: ConfigLocalRoles
+  execution?: {
+    [key: string]: ConfigLocalExecutionRole
+  }
+  routing?: ConfigLocalRouting
+  limits?: ConfigLocalLimits
+  contextManager?: ConfigLocalContextManager
 }
 
 export type PolicyEffect = "allow" | "deny"
@@ -5882,6 +5969,23 @@ export type CommandExecuted = {
   }
 }
 
+export type LocalModeUpdated = {
+  id: string
+  metadata?: {
+    [key: string]: unknown
+  }
+  type: "local.mode.updated"
+  durable?: {
+    aggregateID: string
+    seq: number
+    version: number
+  }
+  location?: LocationRef
+  data: {
+    mode: "cloud" | "local" | "hybrid"
+  }
+}
+
 export type ProjectUpdated = {
   id: string
   metadata?: {
@@ -6906,6 +7010,14 @@ export type EventCommandExecuted = {
     sessionID: string
     arguments: string
     messageID: string
+  }
+}
+
+export type EventLocalModeUpdated = {
+  id: string
+  type: "local.mode.updated"
+  properties: {
+    mode: "cloud" | "local" | "hybrid"
   }
 }
 
@@ -10995,6 +11107,346 @@ export type TuiControlResponseResponses = {
 }
 
 export type TuiControlResponseResponse = TuiControlResponseResponses[keyof TuiControlResponseResponses]
+
+export type LocalGetData = {
+  body?: never
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/local"
+}
+
+export type LocalGetErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError
+}
+
+export type LocalGetError = LocalGetErrors[keyof LocalGetErrors]
+
+export type LocalGetResponses = {
+  /**
+   * Local AI status
+   */
+  200: {
+    mode: "cloud" | "local" | "hybrid"
+    enabled: boolean
+    endpoint: string
+    autoStart: boolean
+    running: boolean
+    version: {
+      version: string
+    }
+    models: Array<{
+      [key: string]: unknown
+    }>
+    airllm: {
+      engine: "ollama" | "airllm"
+      running: boolean
+      endpoint: string
+      version: string
+      models: Array<{
+        [key: string]: unknown
+      }>
+      reason?: string
+    }
+  }
+}
+
+export type LocalGetResponse = LocalGetResponses[keyof LocalGetResponses]
+
+export type LocalSetModeData = {
+  body?: {
+    mode: "cloud" | "local" | "hybrid"
+  }
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/local/mode"
+}
+
+export type LocalSetModeErrors = {
+  /**
+   * BadRequest | InvalidRequestError
+   */
+  400: EffectHttpApiErrorBadRequest | InvalidRequestError
+}
+
+export type LocalSetModeError = LocalSetModeErrors[keyof LocalSetModeErrors]
+
+export type LocalSetModeResponses = {
+  /**
+   * Updated local AI status
+   */
+  200: {
+    mode: "cloud" | "local" | "hybrid"
+    enabled: boolean
+    endpoint: string
+    autoStart: boolean
+    running: boolean
+    version: {
+      version: string
+    }
+    models: Array<{
+      [key: string]: unknown
+    }>
+    airllm: {
+      engine: "ollama" | "airllm"
+      running: boolean
+      endpoint: string
+      version: string
+      models: Array<{
+        [key: string]: unknown
+      }>
+      reason?: string
+    }
+  }
+}
+
+export type LocalSetModeResponse = LocalSetModeResponses[keyof LocalSetModeResponses]
+
+export type LocalSetRolesData = {
+  body?: ConfigLocalRoles
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/local/roles"
+}
+
+export type LocalSetRolesErrors = {
+  /**
+   * BadRequest | InvalidRequestError
+   */
+  400: EffectHttpApiErrorBadRequest | InvalidRequestError
+}
+
+export type LocalSetRolesError = LocalSetRolesErrors[keyof LocalSetRolesErrors]
+
+export type LocalSetRolesResponses = {
+  /**
+   * Updated local AI status
+   */
+  200: {
+    mode: "cloud" | "local" | "hybrid"
+    enabled: boolean
+    endpoint: string
+    autoStart: boolean
+    running: boolean
+    version: {
+      version: string
+    }
+    models: Array<{
+      [key: string]: unknown
+    }>
+    airllm: {
+      engine: "ollama" | "airllm"
+      running: boolean
+      endpoint: string
+      version: string
+      models: Array<{
+        [key: string]: unknown
+      }>
+      reason?: string
+    }
+  }
+}
+
+export type LocalSetRolesResponse = LocalSetRolesResponses[keyof LocalSetRolesResponses]
+
+export type ExecutionCandidatesData = {
+  body?: never
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/execution/candidates"
+}
+
+export type ExecutionCandidatesErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError
+}
+
+export type ExecutionCandidatesError = ExecutionCandidatesErrors[keyof ExecutionCandidatesErrors]
+
+export type ExecutionCandidatesResponses = {
+  /**
+   * List of execution candidates
+   */
+  200: {
+    candidates: Array<{
+      providerID: string
+      modelID: string
+      available: boolean
+      local: boolean
+    }>
+  }
+}
+
+export type ExecutionCandidatesResponse = ExecutionCandidatesResponses[keyof ExecutionCandidatesResponses]
+
+export type ExecutionRoleData = {
+  body?: never
+  path: {
+    role: string
+  }
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/execution/role/{role}"
+}
+
+export type ExecutionRoleErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError
+}
+
+export type ExecutionRoleError = ExecutionRoleErrors[keyof ExecutionRoleErrors]
+
+export type ExecutionRoleResponses = {
+  /**
+   * Role model decision
+   */
+  200:
+    | {
+        tag: "selected"
+        role: string
+        providerID: string
+        modelID: string
+        plan: Array<{
+          ref: string
+          status: "selected" | "unavailable"
+          detail: string
+        }>
+        reason: string
+      }
+    | {
+        tag: "unavailable"
+        role: string
+        plan: Array<{
+          ref: string
+          status: "selected" | "unavailable"
+          detail: string
+        }>
+        reason: string
+      }
+}
+
+export type ExecutionRoleResponse = ExecutionRoleResponses[keyof ExecutionRoleResponses]
+
+export type ExecutionDecideData = {
+  body?: {
+    mode: "cloud" | "local" | "hybrid"
+    role: string
+    preferred: Array<string>
+    requested?: {
+      providerID: string
+      modelID: string
+    }
+    legacy?: string
+    candidates: Array<{
+      providerID: string
+      modelID: string
+      available: boolean
+      local: boolean
+    }>
+    hybridDefault?: "prefer-cloud" | "prefer-local"
+    isPlanner?: boolean
+  }
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/execution/decide"
+}
+
+export type ExecutionDecideErrors = {
+  /**
+   * BadRequest | InvalidRequestError
+   */
+  400: EffectHttpApiErrorBadRequest | InvalidRequestError
+}
+
+export type ExecutionDecideError = ExecutionDecideErrors[keyof ExecutionDecideErrors]
+
+export type ExecutionDecideResponses = {
+  /**
+   * Router decision
+   */
+  200:
+    | {
+        tag: "selected"
+        role: string
+        providerID: string
+        modelID: string
+        plan: Array<{
+          ref: string
+          status: "selected" | "unavailable"
+          detail: string
+        }>
+        reason: string
+      }
+    | {
+        tag: "unavailable"
+        role: string
+        plan: Array<{
+          ref: string
+          status: "selected" | "unavailable"
+          detail: string
+        }>
+        reason: string
+      }
+}
+
+export type ExecutionDecideResponse = ExecutionDecideResponses[keyof ExecutionDecideResponses]
+
+export type ExecutionEnforceLocalData = {
+  body?: {
+    providerID: string
+    modelID: string
+  }
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/execution/enforce-local"
+}
+
+export type ExecutionEnforceLocalErrors = {
+  /**
+   * BadRequest | InvalidRequestError
+   */
+  400: EffectHttpApiErrorBadRequest | InvalidRequestError
+}
+
+export type ExecutionEnforceLocalError = ExecutionEnforceLocalErrors[keyof ExecutionEnforceLocalErrors]
+
+export type ExecutionEnforceLocalResponses = {
+  /**
+   * Local-mode enforcement result
+   */
+  200: {
+    allowed: boolean
+    reason?: string
+  }
+}
+
+export type ExecutionEnforceLocalResponse = ExecutionEnforceLocalResponses[keyof ExecutionEnforceLocalResponses]
 
 export type ExperimentalWorkspaceAdapterListData = {
   body?: never

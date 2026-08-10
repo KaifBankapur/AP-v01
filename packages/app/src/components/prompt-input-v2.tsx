@@ -7,6 +7,7 @@ import { KeybindV2 } from "@autopilot-ai/ui/v2/keybind-v2"
 import { TooltipV2 } from "@autopilot-ai/ui/v2/tooltip-v2"
 import type { Prompt, ReferenceInfo } from "@autopilot-ai/sdk/v2/client"
 import { createEffect, createMemo, on, Show } from "solid-js"
+import { ExecutionModeBadge } from "@/components/execution-mode-badge"
 import { ModelSelectorPopoverV2 } from "@/components/dialog-select-model"
 import { DialogSelectModelUnpaidV2 } from "@/components/dialog-select-model-unpaid-v2"
 import type { PromptInputProps } from "@/components/prompt-input/contracts"
@@ -25,6 +26,7 @@ import { usePlatform } from "@/context/platform"
 import { useSDK } from "@/context/sdk"
 import { useSync } from "@/context/sync"
 import { createSessionTabs } from "@/pages/session/helpers"
+import { agentColor } from "@/utils/agent"
 import { showToast } from "@/utils/toast"
 import { PromptInputV2, type PromptInputV2Suggestion } from "@autopilot-ai/session-ui/v2/prompt-input"
 import {
@@ -63,19 +65,22 @@ export function PromptInputV2Composer(props: PromptInputV2ComposerProps) {
         attachKeybind={command.keybindParts("file.attach")}
         attachShortcut={command.keybind("file.attach")}
         modelControl={
-          <PromptInputV2ModelControl
-            loading={props.controller.model.loading}
-            paid={props.controller.model.paid}
-            title={language.t("command.model.choose")}
-            keybind={command.keybindParts("model.choose")}
-            model={props.controller.model.selection}
-            providerID={props.controller.model.selection.current()?.provider?.id}
-            modelName={props.controller.model.selection.current()?.name ?? language.t("dialog.model.select.title")}
-            onClose={props.controller.restoreFocus}
-            onUnpaidClick={() =>
-              dialog.show(() => <DialogSelectModelUnpaidV2 model={props.controller.model.selection} />)
-            }
-          />
+          <div class="flex items-center gap-1.5">
+            <ExecutionModeBadge />
+            <PromptInputV2ModelControl
+              loading={props.controller.model.loading}
+              paid={props.controller.model.paid}
+              title={language.t("command.model.choose")}
+              keybind={command.keybindParts("model.choose")}
+              model={props.controller.model.selection}
+              providerID={props.controller.model.selection.current()?.provider?.id}
+              modelName={props.controller.model.selection.current()?.name ?? language.t("dialog.model.select.title")}
+              onClose={props.controller.restoreFocus}
+              onUnpaidClick={() =>
+                dialog.show(() => <DialogSelectModelUnpaidV2 model={props.controller.model.selection} />)
+              }
+            />
+          </div>
         }
       />
     </div>
@@ -450,7 +455,12 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
       get agent() {
         return props.controls.agents.visible && props.controls.agents.options.length > 0
           ? {
-              options: () => props.controls.agents.options.map((name) => ({ id: name, label: name })),
+              options: () =>
+                props.controls.agents.options.map((name) => ({
+                  id: name,
+                  label: name,
+                  tone: agentColor(name, props.controls.agents.available.find((agent) => agent.name === name)?.color),
+                })),
               current: () => props.controls.agents.current,
               onSelect: (value: string) => props.controls.agents.select(value),
               keybind: () => command.keybindParts("agent.cycle"),
@@ -468,6 +478,20 @@ export function usePromptInputV2Controller(props: PromptInputV2ControllerProps):
         working,
         onSubmit: () => void submission.handleSubmit(new Event("submit")),
         onStop: () => void submission.abort(),
+      },
+      onKeyDown(event) {
+        if (event.key !== "Tab" || mode() !== "normal" || !props.controls.agents.visible) return
+        const options = props.controls.agents.options
+        if (options.length === 0) return
+        event.preventDefault()
+        const index = options.indexOf(props.controls.agents.current)
+        const next =
+          index < 0
+            ? event.shiftKey
+              ? options.length - 1
+              : 0
+            : (index + (event.shiftKey ? -1 : 1) + options.length) % options.length
+        props.controls.agents.select(options[next])
       },
     },
   })

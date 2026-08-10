@@ -2026,6 +2026,27 @@ it.effect("autopilot loader keeps paid models when config apiKey is present", ()
   }).pipe(provideMultiInstance),
 )
 
+it.effect(
+  "defaultModel resolves to a free autopilot model when no credentials are configured",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* tmpdirScoped()
+      const inInstance = <A, E, R>(eff: Effect.Effect<A, E, R>) =>
+        eff
+          .pipe(provideInstanceEffect(dir))
+          .pipe(Effect.provide(instanceStoreLayer), Effect.provide(AppNodeBuilder.build(CrossSpawnSpawner.node)))
+
+      const providers = yield* inInstance(Provider.use.list())
+      const autopilot = providers[ProviderV2.ID.autopilot]
+      expect(autopilot).toBeDefined()
+      expect(paid(providers)).toBe(0)
+
+      const model = yield* inInstance(Provider.use.defaultModel())
+      expect(String(model.providerID)).toBe(ProviderV2.ID.autopilot)
+      expect(autopilot?.models[model.modelID]).toBeDefined()
+    }).pipe(provideMultiInstance),
+)
+
 it.effect("autopilot loader keeps paid models when auth exists", () =>
   Effect.gen(function* () {
     const noneDir = yield* tmpdirScoped()

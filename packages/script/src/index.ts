@@ -6,6 +6,9 @@ const rootPkgPath = path.resolve(import.meta.dir, "../../../package.json")
 const rootPkg = await Bun.file(rootPkgPath).json()
 const expectedBunVersion = rootPkg.packageManager?.split("@")[1]
 
+const autopilotPkgPath = path.resolve(import.meta.dir, "../../autopilot/package.json")
+const autopilotPkg = await Bun.file(autopilotPkgPath).json()
+
 if (!expectedBunVersion) {
   throw new Error("packageManager field not found in root package.json")
 }
@@ -33,7 +36,7 @@ const IS_PREVIEW = CHANNEL !== "latest"
 
 const VERSION = await (async () => {
   if (env.AUTOPILOT_VERSION) return env.AUTOPILOT_VERSION
-  if (IS_PREVIEW) return `0.0.0-${CHANNEL}-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`
+  if (IS_PREVIEW) return `${autopilotPkg.version}-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`
   const version = await fetch("https://registry.npmjs.org/autopilot-ai/latest")
     .then((res) => {
       if (!res.ok) throw new Error(res.statusText)

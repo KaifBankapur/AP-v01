@@ -3,16 +3,19 @@ import { LLM, LLMClient, Provider } from "@autopilot-ai/llm"
 import { Route, Protocol } from "@autopilot-ai/llm/route"
 import { Provider as ProviderSubpath } from "@autopilot-ai/llm/provider"
 import {
+  AirLLM,
   CloudflareAIGateway,
   CloudflareWorkersAI,
+  Ollama,
   OpenAI,
   OpenAICompatible,
   OpenRouter,
   XAI,
 } from "@autopilot-ai/llm/providers"
 import * as GitHubCopilot from "@autopilot-ai/llm/providers/github-copilot"
-import { OpenAIChat, OpenAICompatibleChat, OpenAIResponses } from "@autopilot-ai/llm/protocols"
+import { OllamaEmbed, OpenAIChat, OpenAICompatibleChat, OpenAIResponses } from "@autopilot-ai/llm/protocols"
 import * as AnthropicMessages from "@autopilot-ai/llm/protocols/anthropic-messages"
+import * as OllamaEmbedSubpath from "@autopilot-ai/llm/protocols/ollama-embed"
 
 describe("public exports", () => {
   test("root exposes app-facing runtime APIs", () => {
@@ -29,6 +32,13 @@ describe("public exports", () => {
   })
 
   test("provider barrels expose user-facing facades", () => {
+    expect(Ollama.model).toBeFunction()
+    expect(Ollama.configure().model("llama3.1").route.id).toBe("openai-compatible-chat")
+    expect(Ollama.configure({ baseURL: "http://localhost:11435/v1" }).model("llama3.1").route.endpoint.baseURL).toBe(
+      "http://localhost:11435/v1",
+    )
+    expect(AirLLM.model).toBeFunction()
+    expect(AirLLM.configure().model("Qwen2.5-3B-Instruct-1M").route.id).toBe("openai-compatible-chat")
     expect(OpenAI.model).toBeFunction()
     expect(OpenAI.provider.model).toBe(OpenAI.model)
     expect(OpenAI.provider.responses).toBe(OpenAI.responses)
@@ -72,5 +82,7 @@ describe("public exports", () => {
     expect(OpenAIResponses.route.id).toBe("openai-responses")
     expect(OpenAIResponses.webSocketRoute.id).toBe("openai-responses-websocket")
     expect(AnthropicMessages.route.id).toBe("anthropic-messages")
+    expect(OllamaEmbed.embed).toBeFunction()
+    expect(OllamaEmbedSubpath.embed).toBe(OllamaEmbed.embed)
   })
 })

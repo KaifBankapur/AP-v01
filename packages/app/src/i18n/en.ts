@@ -892,9 +892,9 @@ export const dict = {
   "settings.general.row.mobileTitlebarBottom.title": "Bottom navigation",
   "settings.general.row.mobileTitlebarBottom.description":
     "Place the title bar and session tabs at the bottom of the screen on mobile",
-  "settings.general.row.showCustomAgents.title": "Show agent",
+  "settings.general.row.showCustomAgents.title": "Show custom agents",
   "settings.general.row.showCustomAgents.description":
-    "Switch between agents in the composer. When hidden, defaults to Build agent.",
+    "Show custom agents in the mode switcher. Built-in modes (Ask, Plan, Build, Debug, Multitask) are always shown.",
   "settings.general.row.reasoningSummaries.title": "Show reasoning summaries",
   "settings.general.row.reasoningSummaries.description": "Display model reasoning summaries in the timeline",
   "settings.general.row.shellToolPartsExpanded.title": "Expand shell tool parts",
@@ -1099,4 +1099,25 @@ export const dict = {
   "workspace.reset.archived.one": "1 session will be archived.",
   "workspace.reset.archived.many": "{{count}} sessions will be archived.",
   "workspace.reset.note": "This will reset the workspace to match the default branch.",
+
+  "command.category.local": "Local",
+  "command.local.mode": "Execution mode",
+  "command.local.mode.description": "Switch between cloud, local, and hybrid execution",
+  "command.local.status": "Local AI status",
+  "command.local.status.description": "Show execution mode and engine health",
+  "command.local.models": "Execution candidates",
+  "command.local.models.description": "List models the execution router can select",
+
+  "execution.mode.cloud": "Cloud",
+  "execution.mode.local": "Local",
+  "execution.mode.hybrid": "Hybrid",
+  "execution.role.unavailable": "No model available",
+
+  "dialog.execution.title": "Execution mode",
+  "dialog.execution.description": "Choose how requests route between cloud and local engines",
+  "dialog.execution.mode.label": "Mode",
+  "dialog.execution.roles.label": "Roles",
+
+  "toast.execution.mode.title": "Execution mode set to {{mode}}",
+  "toast.execution.mode.failed.title": "Failed to change execution mode",
 }

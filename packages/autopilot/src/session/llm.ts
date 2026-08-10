@@ -26,6 +26,8 @@ import { EffectBridge } from "@/effect/bridge"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import * as Option from "effect/Option"
 import * as OtelTracer from "@effect/opentelemetry/Tracer"
+import { NamedError } from "@autopilot-ai/core/util/error"
+import { ExecutionRouter } from "@/router/router"
 import { LLMAISDK } from "./llm/ai-sdk"
 import { LLMNativeRuntime } from "./llm/native-runtime"
 import { LLMRequestPrep } from "./llm/request"
@@ -70,6 +72,7 @@ const live: Layer.Layer<
   | EventV2Bridge.Service
   | LLMClientService
   | RuntimeFlags.Service
+  | ExecutionRouter.Service
 > = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -81,6 +84,7 @@ const live: Layer.Layer<
     const events = yield* EventV2Bridge.Service
     const llmClient = yield* LLMClient.Service
     const flags = yield* RuntimeFlags.Service
+    const router = yield* ExecutionRouter.Service
 
     const run = Effect.fn("LLM.run")(function* (input: StreamRequest) {
       yield* Effect.logInfo("stream", {
@@ -91,6 +95,14 @@ const live: Layer.Layer<
         agent: input.agent.name,
         mode: input.agent.mode,
       })
+
+      // Local-mode enforcement: never touch cloud providers in local mode. The
+      // gate is a no-op in cloud and hybrid modes, so the cloud path is
+      // byte-for-byte unchanged.
+      const blocked = yield* router.enforceLocal(input.model.providerID, input.model.id)
+      if (Option.isSome(blocked)) {
+        yield* Effect.fail(new NamedError.Unknown({ message: `Local mode: ${blocked.value}` }))
+      }
 
       const [language, cfg, item, info] = yield* Effect.all(
         [
@@ -398,6 +410,7 @@ export const node = LayerNode.make({
     EventV2Bridge.node,
     llmClient,
     RuntimeFlags.node,
+    ExecutionRouter.node,
   ],
 })
 

@@ -30,6 +30,7 @@ import {
   type PermissionOption,
 } from "./permission.shared"
 import { footerWidthPolicy } from "./footer.width"
+import { ROUNDED_BORDER } from "./footer.menu"
 import { toolFiletype } from "./tool"
 import { transparent, type RunBlockTheme, type RunFooterTheme } from "./theme"
 import type { PermissionReply, RunDiffStyle } from "./types"
@@ -257,7 +258,15 @@ export function RunPermissionBody(props: {
   })
 
   return (
-    <box width="100%" height="100%" flexDirection="column" backgroundColor={props.theme.surface}>
+    <box
+      width="100%"
+      height="100%"
+      flexDirection="column"
+      backgroundColor={props.theme.surface}
+      border={true}
+      borderColor={props.theme.border}
+      customBorderChars={ROUNDED_BORDER}
+    >
       <box
         flexDirection="column"
         gap={1}

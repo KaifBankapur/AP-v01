@@ -124,6 +124,10 @@ If you're interested in contributing to Autopilot, please read our [contributing
 
 If you are working on a project that's related to Autopilot and is using "autopilot" as part of its name, for example "autopilot-dashboard" or "autopilot-mobile", please add a note to your README to clarify that it is not built by the Autopilot team and is not affiliated with us in any way.
 
+### Acknowledgements
+
+Autopilot is based on [sst/opencode](https://github.com/sst/opencode).
+
 ---
 
 **Join our community** [Discord](https://discord.gg/autopilot) | [X.com](https://x.com/autopilot)

@@ -8,11 +8,14 @@ import { DialogVariant } from "./dialog-variant"
 import * as fuzzysort from "fuzzysort"
 import { useConnected } from "./use-connected"
 import { useSync } from "../context/sync"
+import { useExecution } from "../context/execution"
+import { ExecutionRouter } from "@autopilot-ai/core/execution/router"
 
 export function DialogModel(props: { providerID?: string }) {
   const local = useLocal()
   const sync = useSync()
   const dialog = useDialog()
+  const execution = useExecution()
   const [query, setQuery] = createSignal("")
 
   const connected = useConnected()
@@ -30,7 +33,10 @@ export function DialogModel(props: { providerID?: string }) {
       if (!showSections) return []
       return items.flatMap((item) => {
         const provider = sync.data.provider.find((provider) => provider.id === item.providerID)
+        // In local mode only local engines are reachable, so hide cloud
+        // favorites/recents just like the main provider list does.
         if (!provider) return []
+        if (execution.mode() === "local" && !ExecutionRouter.LOCAL_PROVIDERS.has(provider.id)) return []
         const model = provider.models[item.modelID]
         if (!model) return []
         return [
@@ -60,6 +66,9 @@ export function DialogModel(props: { providerID?: string }) {
 
     const providerOptions = pipe(
       sync.data.provider,
+      // In local mode only local engines (Ollama/AirLLM) are reachable, so hide
+      // cloud providers from the picker.
+      filter((provider) => execution.mode() !== "local" || ExecutionRouter.LOCAL_PROVIDERS.has(provider.id)),
       sortBy(
         (provider) => provider.id !== "autopilot",
         (provider) => provider.name,

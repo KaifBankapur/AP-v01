@@ -175,6 +175,8 @@ export type FooterView =
   | { type: "permission"; request: PermissionRequest }
   | { type: "question"; request: QuestionRequest }
 
+export type RunExecutionMode = "cloud" | "local" | "hybrid"
+
 export type FooterPromptRoute =
   | { type: "composer" }
   | { type: "queued-menu" }
@@ -184,6 +186,7 @@ export type FooterPromptRoute =
   | { type: "skill" }
   | { type: "model" }
   | { type: "variant" }
+  | { type: "execution-mode" }
 
 export type FooterSubagentTab = {
   sessionID: string

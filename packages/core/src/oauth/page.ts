@@ -250,23 +250,8 @@ const STYLES = `
 `
 
 // Autopilot wordmark — same path geometry as packages/ui/src/components/logo.tsx (Logo).
-const WORDMARK = `<svg class="wordmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 234 42" fill="none" aria-label="Autopilot" role="img">
-        <path d="M18 30H6V18H18V30Z" fill="var(--oc-icon-weak)" />
-        <path d="M18 12H6V30H18V12ZM24 36H0V6H24V36Z" fill="var(--oc-icon-base)" />
-        <path d="M48 30H36V18H48V30Z" fill="var(--oc-icon-weak)" />
-        <path d="M36 30H48V12H36V30ZM54 36H36V42H30V6H54V36Z" fill="var(--oc-icon-base)" />
-        <path d="M84 24V30H66V24H84Z" fill="var(--oc-icon-weak)" />
-        <path d="M84 24H66V30H84V36H60V6H84V24ZM66 18H78V12H66V18Z" fill="var(--oc-icon-base)" />
-        <path d="M108 36H96V18H108V36Z" fill="var(--oc-icon-weak)" />
-        <path d="M108 12H96V36H90V6H108V12ZM114 36H108V12H114V36Z" fill="var(--oc-icon-base)" />
-        <path d="M144 30H126V18H144V30Z" fill="var(--oc-icon-weak)" />
-        <path d="M144 12H126V30H144V36H120V6H144V12Z" fill="var(--oc-icon-strong)" />
-        <path d="M168 30H156V18H168V30Z" fill="var(--oc-icon-weak)" />
-        <path d="M168 12H156V30H168V12ZM174 36H150V6H174V36Z" fill="var(--oc-icon-strong)" />
-        <path d="M198 30H186V18H198V30Z" fill="var(--oc-icon-weak)" />
-        <path d="M198 12H186V30H198V12ZM204 36H180V6H198V0H204V36Z" fill="var(--oc-icon-strong)" />
-        <path d="M234 24V30H216V24H234Z" fill="var(--oc-icon-weak)" />
-        <path d="M216 12V18H228V12H216ZM234 24H216V30H234V36H210V6H234V24Z" fill="var(--oc-icon-strong)" />
+const WORDMARK = `<svg class="wordmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1908 431" fill="none" aria-label="Autopilot" role="img">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M 24,89 L 218,89 L 218,150 L 24,150 Z M 160,150 L 218,150 L 218,190 L 160,190 Z M 25,190 L 218,190 L 218,219 L 25,219 Z M 24,219 L 218,219 L 218,243 L 24,243 Z M 23,243 L 84,243 L 84,276 L 23,276 Z M 160,243 L 218,243 L 218,276 L 160,276 Z M 23,276 L 218,276 L 218,334 L 23,334 Z M 271,89 L 332,89 L 332,272 L 271,272 Z M 407,89 L 468,89 L 468,272 L 407,272 Z M 271,272 L 468,272 L 468,336 L 271,336 Z M 561,25 L 624,25 L 624,88 L 561,88 Z M 517,89 L 683,89 L 683,150 L 517,150 Z M 563,150 L 624,150 L 624,277 L 563,277 Z M 563,276 L 683,276 L 683,336 L 563,336 Z M 736,89 L 930,89 L 930,150 L 736,150 Z M 736,150 L 797,150 L 797,276 L 736,276 Z M 870,150 L 930,150 L 930,276 L 870,276 Z M 736,276 L 930,276 L 930,336 L 736,336 Z M 984,89 L 1183,89 L 1183,150 L 984,150 Z M 984,150 L 1045,150 L 1045,276 L 984,276 Z M 1122,150 L 1183,150 L 1183,276 L 1122,276 Z M 984,276 L 1183,276 L 1183,336 L 984,336 Z M 984,336 L 1045,336 L 1045,408 L 984,408 Z M 1241,25 L 1303,25 L 1303,85 L 1241,85 Z M 1241,125 L 1303,125 L 1303,336 L 1241,336 Z M 1361,25 L 1422,25 L 1422,336 L 1361,336 Z M 1476,89 L 1671,89 L 1671,150 L 1476,150 Z M 1476,150 L 1537,150 L 1537,276 L 1476,276 Z M 1611,150 L 1671,150 L 1671,276 L 1611,276 Z M 1476,276 L 1671,276 L 1671,336 L 1476,336 Z M 1761,25 L 1824,25 L 1824,88 L 1761,88 Z M 1717,89 L 1884,89 L 1884,150 L 1717,150 Z M 1761,150 L 1824,150 L 1824,277 L 1761,277 Z M 1761,277 L 1884,277 L 1884,335 L 1761,335 Z" fill="var(--oc-icon-base)" />
       </svg>`
 
 const ICON_CHECK = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="m8.5 12.5 2.4 2.4 4.6-5.4" /></svg>`

@@ -160,6 +160,16 @@ export const fromCatalogModel = (
         .model({ id: resolved.api.id }),
     )
   }
+  // Native catalog models (local providers such as Ollama and AirLLM) carry
+  // their endpoint URL directly on `Model.api` and resolve through the shared
+  // OpenAI-compatible Chat route.
+  if (resolved.api.type === "native" && resolved.api.url) {
+    return Effect.succeed(
+      withDefaults(resolved, OpenAICompatibleChat.route)
+        .with({ auth: key === undefined ? Auth.none : Auth.bearer(key) })
+        .model({ id: resolved.api.id }),
+    )
+  }
   return Effect.fail(
     new UnsupportedApiError({
       providerID: resolved.providerID,
@@ -173,10 +183,11 @@ export const resolve = (session: SessionSchema.Info, model: ModelV2.Info, creden
   withVariant(model, session.model?.variant).pipe(Effect.flatMap((model) => fromCatalogModel(model, credential)))
 
 export const supported = (model: ModelV2.Info) =>
-  model.api.type === "aisdk" &&
-  (model.api.package === "@ai-sdk/openai" ||
-    model.api.package === "@ai-sdk/anthropic" ||
-    (model.api.package === "@ai-sdk/openai-compatible" && model.api.url !== undefined))
+  (model.api.type === "native" && model.api.url !== undefined) ||
+  (model.api.type === "aisdk" &&
+    (model.api.package === "@ai-sdk/openai" ||
+      model.api.package === "@ai-sdk/anthropic" ||
+      (model.api.package === "@ai-sdk/openai-compatible" && model.api.url !== undefined)))
 
 /** Resolves models from the catalog belonging to the current Location runtime. */
 export const locationLayer = Layer.effect(

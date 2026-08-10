@@ -16,6 +16,7 @@ import { fileURLToPath } from "url"
 import { useLocal } from "../../context/local"
 import { Flag } from "@autopilot-ai/core/flag/flag"
 import { useTheme } from "../../context/theme"
+import { RoundedCardBorder } from "../../ui/design"
 import { useTuiPaths, useTuiTerminalEnvironment } from "../../context/runtime"
 import { useClipboard } from "../../context/clipboard"
 import { Spinner } from "../spinner"
@@ -1384,7 +1385,8 @@ export function Prompt(props: PromptProps) {
           width="100%"
           border
           borderStyle="rounded"
-          borderColor={theme.borderSubtle}
+          borderColor={theme.background}
+          customBorderChars={RoundedCardBorder}
           backgroundColor={theme.backgroundElement}
         >
           <box

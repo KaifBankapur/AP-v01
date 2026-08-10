@@ -41,6 +41,7 @@ import {
   questionTotal,
 } from "./question.shared"
 import { footerWidthPolicy } from "./footer.width"
+import { ROUNDED_BORDER } from "./footer.menu"
 import type { RunFooterTheme } from "./theme"
 import type { QuestionReject, QuestionReply } from "./types"
 
@@ -268,7 +269,15 @@ export function RunQuestionBody(props: {
   })
 
   return (
-    <box width="100%" height="100%" flexDirection="column">
+    <box
+      width="100%"
+      height="100%"
+      flexDirection="column"
+      backgroundColor={props.theme.surface}
+      border={true}
+      borderColor={props.theme.border}
+      customBorderChars={ROUNDED_BORDER}
+    >
       <box
         flexDirection="column"
         gap={1}

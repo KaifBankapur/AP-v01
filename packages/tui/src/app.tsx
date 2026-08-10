@@ -38,8 +38,10 @@ import { SyncProvider, useSync } from "./context/sync"
 import { DataProvider } from "./context/data"
 import { LocationProvider } from "./context/location"
 import { LocalProvider, useLocal } from "./context/local"
+import { ExecutionProvider, useExecution } from "./context/execution"
 import { PermissionProvider } from "./context/permission"
 import { DialogModel } from "./component/dialog-model"
+import { DialogExecutionMode } from "./component/dialog-execution-mode"
 import { useConnected } from "./component/use-connected"
 import { DialogMcp } from "./component/dialog-mcp"
 import { DialogStatus } from "./component/dialog-status"
@@ -309,7 +311,8 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                                               <SyncProvider>
                                                 <DataProvider>
                                                   <ThemeProvider mode={mode}>
-                                                    <LocalProvider>
+                                                    <ExecutionProvider>
+                                                      <LocalProvider>
                                                       <PromptStashProvider>
                                                         <DialogProvider>
                                                           <FrecencyProvider>
@@ -328,7 +331,8 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                                                           </FrecencyProvider>
                                                         </DialogProvider>
                                                       </PromptStashProvider>
-                                                    </LocalProvider>
+                                                      </LocalProvider>
+                                                    </ExecutionProvider>
                                                   </ThemeProvider>
                                                 </DataProvider>
                                               </SyncProvider>
@@ -372,6 +376,7 @@ function App(props: { onSnapshot?: () => Promise<string[]>; pluginHost: TuiPlugi
   const renderer = useRenderer()
   const dialog = useDialog()
   const local = useLocal()
+  const execution = useExecution()
   const kv = useKV()
   const keymap = useAutopilotKeymap()
   const event = useEvent()
@@ -468,12 +473,12 @@ function App(props: { onSnapshot?: () => Promise<string[]>; pluginHost: TuiPlugi
       }
 
       const title = session.title.length > 40 ? session.title.slice(0, 37) + "..." : session.title
-      renderer.setTerminalTitle(`OC | ${title}`)
+      renderer.setTerminalTitle(`Autopilot | ${title}`)
       return
     }
 
     if (route.data.type === "plugin") {
-      renderer.setTerminalTitle(`OC | ${route.data.id}`)
+      renderer.setTerminalTitle(`Autopilot | ${route.data.id}`)
     }
   })
 
@@ -686,12 +691,43 @@ function App(props: { onSnapshot?: () => Promise<string[]>; pluginHost: TuiPlugi
         },
       },
       {
+        name: "agent.modes",
+        title: "Switch mode",
+        category: "Agent",
+        slashName: "modes",
+        run: () => {
+          dialog.replace(() => <DialogAgent title="Select mode" />)
+        },
+      },
+      {
         name: "mcp.list",
         title: "Toggle MCPs",
         category: "Agent",
         slashName: "mcps",
         run: () => {
           dialog.replace(() => <DialogMcp />)
+        },
+      },
+      {
+        name: "local.mode",
+        title: "Execution mode",
+        category: "Agent",
+        slashName: "mode",
+        run: () => {
+          dialog.replace(() => <DialogExecutionMode />)
+        },
+      },
+      {
+        name: "local.status",
+        title: "Execution status",
+        category: "Agent",
+        slashName: "local",
+        run: () => {
+          toast.show({
+            message: execution.summary(),
+            variant: "info",
+            duration: 3000,
+          })
         },
       },
       {

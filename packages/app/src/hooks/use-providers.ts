@@ -41,6 +41,12 @@ export function useProviders(directory: Accessor<string | undefined>) {
   return {
     all: () => providers().all,
     default: () => providers().default,
+    mode: () => {
+      const value = dir()
+      if (!value) return undefined
+      const projectStore = serverSync().child(value)[0]
+      return projectStore?.config?.local?.mode
+    },
     popular: () =>
       pipe(
         providers().all,

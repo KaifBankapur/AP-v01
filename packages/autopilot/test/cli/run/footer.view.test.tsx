@@ -211,6 +211,9 @@ async function renderFooter(
           onExit={() => {}}
           onModelSelect={() => {}}
           onVariantSelect={() => {}}
+          executionMode={() => "cloud"}
+          onExecutionMode={() => {}}
+          onExecutionStatus={() => {}}
           onRows={() => {}}
           onLayout={() => {}}
           onStatus={() => {}}
@@ -265,38 +268,36 @@ function footerComposerFrame(root: BoxRenderable | RootRenderable) {
   return boxPath(root, "TextareaRenderable")!.at(-5)!
 }
 
-function footerStatusline(root: BoxRenderable | RootRenderable) {
-  const status = (RUN_THEME_FALLBACK.footer.status as RGBA).toInts()
-  const accent = (RUN_THEME_FALLBACK.footer.statusAccent as RGBA).toInts()
+function footerTextarea(root: BoxRenderable | RootRenderable) {
+  return boxPath(root, "TextareaRenderable")!.at(-1)!
+}
+
+function footerCard(root: BoxRenderable | RootRenderable) {
   const boxes = root.getChildren().filter((item): item is BoxRenderable => item instanceof BoxRenderable)
   for (const box of boxes) {
-    const first = box.getChildren().find((item): item is BoxRenderable => item instanceof BoxRenderable)
-    if (
-      box.backgroundColor?.toInts().every((value, index) => value === status[index]) &&
-      first?.backgroundColor?.toInts().every((value, index) => value === accent[index])
-    )
-      return box
+    if (box.customBorderChars?.topLeft === "╭" && box.border !== false) return box
     boxes.push(...box.getChildren().filter((item): item is BoxRenderable => item instanceof BoxRenderable))
   }
-  throw new Error("Footer statusline not found")
+  throw new Error("Footer composer card not found")
 }
 
 function panelMenu(root: BoxRenderable | RootRenderable) {
   const panel = child(child(root, 0), 0)
-  const content = child(panel, 0)
-  return child(content.getChildren().at(-1) as BoxRenderable, 0)
+  return child(panel.getChildren().at(-1) as BoxRenderable, 0)
 }
 
-test("direct footer composer area does not adopt footer surface", async () => {
+test("direct footer composer card adopts surface while the textarea keeps the run background", async () => {
   const surface = RGBA.fromHex("#123456")
   const [theme, setTheme] = createSignal(RUN_THEME_FALLBACK)
   const app = await renderFooter({ theme })
 
   try {
     await app.renderOnce()
-    const area = child(footerComposerFrame(app.renderer.root), 0)
+    const card = footerCard(app.renderer.root)
+    const textarea = footerTextarea(app.renderer.root)
 
-    expect(area.backgroundColor.toInts()).not.toEqual(surface.toInts())
+    expect(card.backgroundColor.toInts()).toEqual((RUN_THEME_FALLBACK.footer.surface as RGBA).toInts())
+    expect(textarea.backgroundColor.toInts()).not.toEqual((RUN_THEME_FALLBACK.footer.surface as RGBA).toInts())
     setTheme({
       ...RUN_THEME_FALLBACK,
       footer: {
@@ -306,7 +307,8 @@ test("direct footer composer area does not adopt footer surface", async () => {
     })
     await app.renderOnce()
 
-    expect(area.backgroundColor.toInts()).not.toEqual(surface.toInts())
+    expect(card.backgroundColor.toInts()).toEqual(surface.toInts())
+    expect(textarea.backgroundColor.toInts()).not.toEqual(surface.toInts())
   } finally {
     app.cleanup()
   }
@@ -386,6 +388,9 @@ test("direct command panel renders grouped command palette", async () => {
           onCommand={() => {}}
           onNew={() => {}}
           onExit={() => {}}
+          executionMode="cloud"
+          onExecutionMode={() => {}}
+          onExecutionStatus={() => {}}
         />
       </box>
     ),
@@ -527,6 +532,9 @@ test("direct command panel shows subagent entry when available", async () => {
           onCommand={() => {}}
           onNew={() => {}}
           onExit={() => {}}
+          executionMode="cloud"
+          onExecutionMode={() => {}}
+          onExecutionStatus={() => {}}
         />
       </box>
     ),
@@ -575,6 +583,9 @@ test("direct command panel keeps completed subagents available", async () => {
           onCommand={() => {}}
           onNew={() => {}}
           onExit={() => {}}
+          executionMode="cloud"
+          onExecutionMode={() => {}}
+          onExecutionStatus={() => {}}
         />
       </box>
     ),
@@ -1000,6 +1011,9 @@ test("direct footer shows editable prompts and additional queued work while runn
           onExit={() => {}}
           onModelSelect={() => {}}
           onVariantSelect={() => {}}
+          executionMode={() => "cloud"}
+          onExecutionMode={() => {}}
+          onExecutionStatus={() => {}}
           onRows={() => {}}
           onLayout={() => {}}
           onStatus={() => {}}
@@ -1025,33 +1039,22 @@ test("direct footer shows editable prompts and additional queued work while runn
     await app.renderOnce()
     const frame = app.captureCharFrame()
     const transparent = RGBA.fromValues(0, 0, 0, 0).toInts()
-    const tinted = (RUN_THEME_FALLBACK.footer.status as RGBA).toInts()
-    const accent = (RUN_THEME_FALLBACK.footer.statusAccent as RGBA).toInts()
-    const statusline = footerStatusline(app.renderer.root)
-    const statusItems = statusline.getChildren().filter((item): item is BoxRenderable => item instanceof BoxRenderable)
-    const mode = statusItems[0]
-    const main = statusItems[1]
-    const spinner = main.getChildren()[0]
-    const model = statusItems[2]
-    const queued = statusItems[3]
-    const hint = statusItems.at(-1)!
+    const surface = (RUN_THEME_FALLBACK.footer.surface as RGBA).toInts()
+    const card = footerCard(app.renderer.root)
+    const items = card.getChildren().filter((item): item is BoxRenderable => item instanceof BoxRenderable)
+    const metadata = items.at(-1)!
 
-    expect(spinner).toBeDefined()
+    expect(metadata).toBeDefined()
+    expect(card.backgroundColor.toInts()).toEqual(surface)
+    expect(metadata.backgroundColor.toInts()).toEqual(transparent)
+    expect(frame).toContain("BUILD")
     expect(frame).toContain("a-model-name-long-enough-to-force-responsive-truncation")
-    expect(frame).toContain("3 queued")
-    expect(frame).toContain("ctrl+b background")
-    expect(frame).toContain("ctrl+x q 3 queued")
-    expect(frame).toContain("ctrl+x down subagents")
-    expect(frame).toContain("ctrl+p cmd")
-    expect(frame).toContain("a-model-name-long-enough-to-force-responsive-truncation")
-    expect(frame).toContain("subagents · ctrl+p cmd")
-    expect(frame).not.toContain("1 agent")
-    expect(statusline.backgroundColor.toInts()).toEqual(tinted)
-    expect(mode.backgroundColor.toInts()).toEqual(accent)
-    expect(main.backgroundColor.toInts()).toEqual(transparent)
-    expect(model.backgroundColor.toInts()).toEqual(transparent)
-    expect(queued.backgroundColor.toInts()).toEqual(transparent)
-    expect(hint.backgroundColor.toInts()).toEqual(transparent)
+    expect(frame).toContain("📎")
+    expect(frame).toContain("⏎ Send")
+    expect(frame).not.toContain("ctrl+b background")
+    expect(frame).not.toContain("queued")
+    expect(frame).not.toContain("ctrl+x down subagents")
+    expect(frame).not.toContain("ctrl+p cmd")
   } finally {
     app.renderer.currentFocusedRenderable?.blur()
     app.renderer.currentFocusedEditor?.blur()
@@ -1060,7 +1063,7 @@ test("direct footer shows editable prompts and additional queued work while runn
   }
 })
 
-test("direct footer separates a lone context hint from model and command hint", async () => {
+test("direct footer shows model and variant inside the composer card", async () => {
   const app = await renderFooter({
     providers: [provider()],
     currentModel: { providerID: "autopilot", modelID: "gpt-5" },
@@ -1079,8 +1082,11 @@ test("direct footer separates a lone context hint from model and command hint", 
     await app.renderOnce()
     const frame = app.captureCharFrame()
 
+    expect(frame).toContain("● BUILD")
     expect(frame).toContain("GPT-5")
-    expect(frame).toContain("xhigh · ctrl+x down subagents · ctrl+p cmd")
+    expect(frame).toContain("xhigh")
+    expect(frame).not.toContain("ctrl+x down subagents")
+    expect(frame).not.toContain("ctrl+p cmd")
     expect(frame).not.toContain("ctrl+b background")
     expect(frame).not.toContain("queued")
   } finally {
@@ -1088,7 +1094,7 @@ test("direct footer separates a lone context hint from model and command hint", 
   }
 })
 
-test("direct footer hides the subagent hint when only completed subagents remain", async () => {
+test("direct footer renders the composer card when only completed subagents remain", async () => {
   const app = await renderFooter({
     providers: [provider()],
     currentModel: { providerID: "autopilot", modelID: "gpt-5" },
@@ -1107,8 +1113,9 @@ test("direct footer hides the subagent hint when only completed subagents remain
     await app.renderOnce()
     const frame = app.captureCharFrame()
 
+    expect(frame).toContain("● BUILD")
     expect(frame).toContain("GPT-5")
-    expect(frame).toContain("xhigh · ctrl+p cmd")
+    expect(frame).toContain("xhigh")
     expect(frame).not.toContain("ctrl+x down subagents")
   } finally {
     app.cleanup()
@@ -1147,18 +1154,17 @@ test("direct footer shows full usage metadata when room is available", async () 
   }
 })
 
-test("direct footer mode label keeps left padding without a status pill", async () => {
+test("direct footer mode label renders as a bullet inside the composer card", async () => {
   const app = await renderFooter()
 
   try {
     await app.renderOnce()
-    const statusline = app
-      .captureCharFrame()
-      .split("\n")
-      .find((line) => line.includes("BUILD") && line.includes("cmd"))
+    const card = footerCard(app.renderer.root)
+    const frame = app.captureCharFrame()
 
-    expect(statusline).toBeDefined()
-    expect(statusline?.startsWith(" BUILD ")).toBe(true)
+    expect(card).toBeDefined()
+    expect(frame).toContain("● BUILD")
+    expect(frame).toContain("⏎ Send")
   } finally {
     app.cleanup()
   }

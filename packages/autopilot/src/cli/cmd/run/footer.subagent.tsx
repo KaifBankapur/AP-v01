@@ -5,6 +5,7 @@ import { registerAutopilotSpinner } from "@autopilot-ai/tui/component/register-s
 import { Show, createMemo, indexArray } from "solid-js"
 import { SPINNER_FRAMES } from "@autopilot-ai/tui/component/spinner"
 import { RunEntryContent, separatorRows } from "./scrollback.writer"
+import { ROUNDED_BORDER } from "./footer.menu"
 import type { FooterSubagentDetail, FooterSubagentTab, RunDiffStyle } from "./types"
 import type { RunFooterTheme, RunTheme } from "./theme"
 
@@ -121,7 +122,15 @@ export function RunFooterSubagentBody(props: {
   })
 
   return (
-    <box width="100%" height="100%" flexDirection="column" backgroundColor={footer().surface}>
+    <box
+      width="100%"
+      height="100%"
+      flexDirection="column"
+      backgroundColor={footer().surface}
+      border={true}
+      borderColor={footer().border}
+      customBorderChars={ROUNDED_BORDER}
+    >
       <box paddingTop={1} paddingLeft={1} paddingRight={3} paddingBottom={1} flexDirection="column" flexGrow={1}>
         <Show when={tab()}>
           {(current) => (

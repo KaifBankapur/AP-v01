@@ -26,6 +26,13 @@ target
 .scripts
 .direnv/
 
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
 # Local dev files
 autopilot-dev
 UPCOMING_CHANGELOG.md

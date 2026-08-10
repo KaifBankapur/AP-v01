@@ -19,6 +19,7 @@ import { UserMessage } from "@autopilot-ai/sdk/v2"
 import { useSessionLayout } from "@/pages/session/session-layout"
 import { createSessionOwnership } from "./session-ownership"
 import { useLocal } from "@/context/local"
+import { useExecution } from "@/context/execution"
 
 export type SessionCommandContext = {
   navigateMessageByOffset: (offset: number) => void
@@ -48,6 +49,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
   const terminal = useTerminal()
   const layout = useLayout()
   const local = useLocal()
+  const execution = useExecution()
   const navigate = useNavigate()
   const { params, sessionKey, tabs, view } = useSessionLayout()
   const sessionOwnership = createSessionOwnership(sessionKey)
@@ -137,6 +139,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
   const terminalCommand = withCategory(language.t("command.category.terminal"))
   const mcpCommand = withCategory(language.t("command.category.mcp"))
   const permissionsCommand = withCategory(language.t("command.category.permissions"))
+  const localCommand = withCategory(language.t("command.category.local"))
 
   const isAutoAcceptActive = () => {
     const sessionID = params.id
@@ -592,6 +595,69 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     }),
   ]
 
+  const showExecutionStatus = () => {
+    const mode = execution.mode() ?? "cloud"
+    const engine = execution.engine()
+    const running = engine?.running || execution.running()
+    const engineLabel = engine?.running ? "AirLLM" : execution.running() ? "Ollama" : undefined
+    showToast({
+      title: language.t("execution.mode." + mode),
+      description: engineLabel ? `${engineLabel} ${running ? "• online" : "• offline"} • ${execution.summary()}` : execution.summary(),
+    })
+  }
+
+  const showExecutionModels = async () => {
+    try {
+      const res = await sdk().client.execution.candidates({ directory: sdk().directory })
+      const candidates = res.data?.candidates ?? []
+      const grouped = candidates
+        .filter((item) => item.available)
+        .slice(0, 12)
+        .map((item) => `${item.providerID}/${item.modelID}`)
+      showToast({
+        title: language.t("command.local.models"),
+        description: grouped.length > 0 ? grouped.join(" • ") : language.t("execution.role.unavailable"),
+      })
+    } catch (error) {
+      showToast({
+        title: language.t("common.requestFailed"),
+        description: error instanceof Error ? error.message : String(error),
+        variant: "error",
+      })
+    }
+  }
+
+  const localCmds = () => [
+    localCommand({
+      id: "local.mode",
+      title: language.t("command.local.mode"),
+      description: language.t("command.local.mode.description"),
+      slash: "mode",
+      onSelect: () => {
+        void openDialog(
+          () => import("@/components/dialog-execution-mode"),
+          (x) => dialog.show(() => <x.DialogExecutionMode />),
+        )
+      },
+    }),
+    localCommand({
+      id: "local.status",
+      title: language.t("command.local.status"),
+      description: language.t("command.local.status.description"),
+      slash: "local",
+      onSelect: showExecutionStatus,
+    }),
+    localCommand({
+      id: "local.models",
+      title: language.t("command.local.models"),
+      description: language.t("command.local.models.description"),
+      slash: "models",
+      onSelect: () => {
+        void showExecutionModels()
+      },
+    }),
+  ]
+
   command.register("session", () => [
     ...sessionCmds(),
     ...shareCmds(),
@@ -602,5 +668,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     ...messageCmds(),
     ...mcpCmds(),
     ...permissionsCmds(),
+    ...localCmds(),
   ])
 }

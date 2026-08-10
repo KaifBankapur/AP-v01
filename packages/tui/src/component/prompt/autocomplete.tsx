@@ -21,6 +21,7 @@ import { Locale } from "../../util/locale"
 import type { PromptInfo } from "../../prompt/history"
 import { useFrecency } from "../../prompt/frecency"
 import { useBindings, useCommandSlashes, useAutopilotModeStack } from "../../keymap"
+import { useLocal } from "../../context/local"
 import { displayCharAt, mentionTriggerIndex } from "../../prompt/display"
 import type { FileSystemEntry } from "@autopilot-ai/sdk/v2"
 
@@ -89,6 +90,7 @@ export function Autocomplete(props: {
   const sync = useSync()
   const data = useData()
   const project = useProject()
+  const local = useLocal()
   const slashes = useCommandSlashes()
   const modeStack = useAutopilotModeStack()
   const { theme } = useTheme()
@@ -461,6 +463,22 @@ export function Autocomplete(props: {
           props.input().cursorOffset = Bun.stringWidth(newText)
         },
       })
+    }
+
+    // Suggest every registered mode after typing /modes so mode switching
+    // works without extra config. The list comes from the existing agent
+    // registry, so future modes appear automatically.
+    if (store.visible === "/" && search().startsWith("modes")) {
+      results.push(
+        ...local.agent.list().map((agent) => ({
+          display: `/modes ${agent.name}`,
+          value: `/modes ${agent.name}`,
+          description: agent.native ? "native" : agent.description,
+          onSelect: () => {
+            local.agent.set(agent.name)
+          },
+        })),
+      )
     }
 
     results.sort((a, b) => a.display.localeCompare(b.display))

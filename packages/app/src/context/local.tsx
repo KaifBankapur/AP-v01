@@ -1,3 +1,4 @@
+import { Agent } from "@autopilot-ai/schema/agent"
 import { createSimpleContext } from "@autopilot-ai/ui/context"
 import { base64Encode } from "@autopilot-ai/core/util/encode"
 import { useParams } from "@solidjs/router"
@@ -7,7 +8,7 @@ import { useModels } from "@/context/models"
 import { useSettings } from "@/context/settings"
 import { useProviders } from "@/hooks/use-providers"
 import { Persist, persisted } from "@/utils/persist"
-import { hasCustomAgent, resolveAgent } from "./local-agent"
+import { resolveAgent } from "./local-agent"
 import { cycleModelVariant, getConfiguredAgentVariant, resolveModelVariant } from "./model-variant"
 import { useSDK } from "./sdk"
 import { useSync } from "./sync"
@@ -24,6 +25,7 @@ type State = {
 
 type Saved = {
   session: Record<string, State | undefined>
+  workspace?: State
 }
 
 const WORKSPACE_KEY = "__workspace__"
@@ -36,10 +38,11 @@ const migrate = (value: unknown) => {
 
   const item = value as {
     session?: Record<string, State | undefined>
+    workspace?: State
     pick?: Record<string, State | undefined>
   }
 
-  if (item.session && typeof item.session === "object") return { session: item.session }
+  if (item.session && typeof item.session === "object") return { session: item.session, workspace: item.workspace }
   if (!item.pick || typeof item.pick !== "object") return { session: {} }
 
   return {
@@ -67,8 +70,15 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     const settings = useSettings()
 
     const id = createMemo(() => params.id || undefined)
-    const list = createMemo(() => sync().data.agent.filter((item) => item.mode !== "subagent" && !item.hidden))
-    const agentsVisible = createMemo(() => settings.visibility.customAgents() || hasCustomAgent(list()))
+    const list = createMemo(() =>
+      sync().data.agent.filter(
+        (item) =>
+          item.mode !== "subagent" &&
+          !item.hidden &&
+          (Agent.PrimaryModes.some((mode) => mode === item.name) || settings.visibility.customAgents()),
+      ),
+    )
+    const agentsVisible = createMemo(() => list().length > 0)
     const connected = createMemo(() => new Set(providers.connected().map((item) => item.id)))
 
     const [saved, setSaved, , savedReady] = persisted(
@@ -92,7 +102,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         variant?: string | null
       }
     }>({
-      current: list()[0]?.name,
+      current: saved.workspace?.agent,
       draft: undefined,
       last: undefined,
     })
@@ -115,13 +125,14 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     }
 
     createEffect(() => {
+      if (!savedReady()) return
       const items = list()
       if (items.length === 0) {
         if (store.current !== undefined) setStore("current", undefined)
         return
       }
       if (items.some((item) => item.name === store.current)) return
-      setStore("current", items[0]?.name)
+      setStore("current", resolveAgent(items, saved.workspace?.agent)?.name)
     })
 
     const scope = createMemo<State | undefined>(() => {
@@ -213,6 +224,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
             return
           }
           setStore("draft", next)
+          setSaved("workspace", next)
         })
       },
       move(direction: 1 | -1) {
@@ -274,6 +286,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         return
       }
       setStore("draft", state)
+      setSaved("workspace", state)
     }
 
     const recent = createMemo(() => models.recent.list().map(models.find).filter(Boolean))

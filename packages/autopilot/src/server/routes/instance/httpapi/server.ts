@@ -1,6 +1,6 @@
 import { Config as EffectConfig, Context, Effect, Layer } from "effect"
 import { HttpApiBuilder, OpenApi } from "effect/unstable/httpapi"
-import { HttpClient, HttpMiddleware, HttpRouter, HttpServer, HttpServerResponse } from "effect/unstable/http"
+import { HttpClient, HttpMiddleware, HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/unstable/http"
 import * as Socket from "effect/unstable/socket/Socket"
 import { FSUtil } from "@autopilot-ai/core/fs-util"
 import * as Observability from "@autopilot-ai/core/observability"
@@ -96,12 +96,16 @@ import { projectCopyHandlers } from "./handlers/project-copy"
 import { providerHandlers } from "./handlers/provider"
 import { ptyConnectHandlers, ptyHandlers } from "./handlers/pty"
 import { questionHandlers } from "./handlers/question"
+import { localHandlers } from "./handlers/local"
+import { routerHandlers } from "./handlers/router"
 import { sessionHandlers } from "./handlers/session"
 import { syncHandlers } from "./handlers/sync"
 import { tuiHandlers } from "./handlers/tui"
 import { handlers } from "@autopilot-ai/server/handlers"
+import { Local } from "@/local/local"
+import { ExecutionRouter } from "@/router/router"
 import { buildLocationServiceMap, LocationServiceMap } from "@autopilot-ai/core/location-services"
-import { layer as locationLayer } from "@autopilot-ai/server/location"
+import { LocationMiddleware, ref } from "@autopilot-ai/server/location"
 import { sessionLocationLayer } from "@autopilot-ai/server/middleware/session-location"
 import { PtyEnvironment } from "@autopilot-ai/server/pty-environment"
 import { schemaErrorLayer as v2SchemaErrorLayer } from "@autopilot-ai/server/middleware/schema-error"
@@ -166,6 +170,8 @@ const instanceApiRoutes = HttpApiBuilder.layer(InstanceHttpApi).pipe(
     providerHandlers,
     sessionHandlers,
     syncHandlers,
+    localHandlers,
+    routerHandlers,
     tuiHandlers,
     workspaceHandlers,
   ]),
@@ -178,6 +184,26 @@ const serverRoutes = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(handlers),
   Layer.provide(PluginPtyEnvironment.layer),
   Layer.provide([serverHttpApiAuthLayer, v2SchemaErrorLayer]),
+)
+
+// The default location middleware only provides the per-location services;
+// this composition additionally kicks off the background local AI sync for the
+// request's location. The sync no-ops unless local mode is enabled, so the
+// cloud path is unchanged.
+const localSyncLocationLayer = Layer.effect(
+  LocationMiddleware,
+  Effect.gen(function* () {
+    const locations = yield* LocationServiceMap.Service
+    const local = yield* Local.Service
+    return LocationMiddleware.of((effect) =>
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const locationRef = ref(request)
+        yield* local.ensure(locationRef)
+        return yield* effect.pipe(Effect.provide(locations.get(locationRef)))
+      }),
+    )
+  }),
 )
 
 // `OpenApi.fromApi` is non-trivial; defer until /doc is actually hit so
@@ -223,6 +249,8 @@ const app = LayerNode.group([
   Snapshot.node,
   Plugin.node,
   ModelsDev.node,
+  Local.node,
+  ExecutionRouter.node,
   Provider.node,
   ProviderAuth.node,
   Agent.node,
@@ -293,7 +321,7 @@ export function createRoutes(
     ]),
     Layer.provide(Layer.succeed(CorsConfig)(corsOptions)),
     Layer.provide(sessionLocationLayer),
-    Layer.provide(locationLayer),
+    Layer.provide(localSyncLocationLayer),
     Layer.provide(PtyEnvironment.layer),
     Layer.provide(
       AppNodeBuilderV1.build(SessionV2.node, [
@@ -303,7 +331,7 @@ export function createRoutes(
     ),
     Layer.provide(locationServiceMapV2),
 
-    Layer.provide(AppNodeBuilderV1.build(app)),
+    Layer.provide(AppNodeBuilderV1.build(app, [[LocationServiceMap.node, locationServiceMapV2]])),
     // Must stay last: layers provided later in this pipe build beneath earlier ones,
     // so Observability must come after every service graph. Otherwise eagerly forked
     // fibers (e.g. the ModelsDev background refresh) capture Effect's default stdout

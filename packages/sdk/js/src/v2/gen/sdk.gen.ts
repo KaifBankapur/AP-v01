@@ -20,6 +20,7 @@ import type {
   Config as Config3,
   ConfigGetErrors,
   ConfigGetResponses,
+  ConfigLocalRoles,
   ConfigProvidersErrors,
   ConfigProvidersResponses,
   ConfigUpdateErrors,
@@ -29,6 +30,14 @@ import type {
   EventTuiPromptAppend,
   EventTuiSessionSelect,
   EventTuiToastShow,
+  ExecutionCandidatesErrors,
+  ExecutionCandidatesResponses,
+  ExecutionDecideErrors,
+  ExecutionDecideResponses,
+  ExecutionEnforceLocalErrors,
+  ExecutionEnforceLocalResponses,
+  ExecutionRoleErrors,
+  ExecutionRoleResponses,
   ExperimentalCapabilitiesGetErrors,
   ExperimentalCapabilitiesGetResponses,
   ExperimentalConsoleGetErrors,
@@ -90,6 +99,12 @@ import type {
   GlobalUpgradeResponses,
   InstanceDisposeErrors,
   InstanceDisposeResponses,
+  LocalGetErrors,
+  LocalGetResponses,
+  LocalSetModeErrors,
+  LocalSetModeResponses,
+  LocalSetRolesErrors,
+  LocalSetRolesResponses,
   LocationRef,
   LspStatusErrors,
   LspStatusResponses,
@@ -5021,6 +5036,278 @@ export class Tui extends HeyApiClient {
   }
 }
 
+export class Local extends HeyApiClient {
+  /**
+   * Get local AI status
+   *
+   * Read execution mode, enabled state, and per-engine health (Ollama + AirLLM bridge).
+   */
+  public get<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).get<LocalGetResponses, LocalGetErrors, ThrowOnError>({
+      url: "/local",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Set execution mode
+   *
+   * Persist the execution mode (cloud, local, or hybrid) and return the updated status.
+   */
+  public setMode<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+      mode?: "cloud" | "local" | "hybrid"
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+            { in: "body", key: "mode" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<LocalSetModeResponses, LocalSetModeErrors, ThrowOnError>({
+      url: "/local/mode",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+
+  /**
+   * Set legacy role models
+   *
+   * Persist the legacy role→model mapping and return the updated status.
+   */
+  public setRoles<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+      configLocalRoles?: ConfigLocalRoles
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+            { key: "configLocalRoles", map: "body" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<LocalSetRolesResponses, LocalSetRolesErrors, ThrowOnError>({
+      url: "/local/roles",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+}
+
+export class Execution extends HeyApiClient {
+  /**
+   * List execution candidates
+   *
+   * Every provider/model the execution router can select from, with availability and mode eligibility.
+   */
+  public candidates<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).get<ExecutionCandidatesResponses, ExecutionCandidatesErrors, ThrowOnError>({
+      url: "/execution/candidates",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Resolve role model
+   *
+   * Run the execution router for a role (e.g. planner, coder) against the live candidate set.
+   */
+  public role<ThrowOnError extends boolean = false>(
+    parameters: {
+      role: string
+      directory?: string
+      workspace?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "role" },
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).get<ExecutionRoleResponses, ExecutionRoleErrors, ThrowOnError>({
+      url: "/execution/role/{role}",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Run the execution router
+   *
+   * Execute the pure router decision against a caller-supplied candidate set.
+   */
+  public decide<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+      mode?: "cloud" | "local" | "hybrid"
+      role?: string
+      preferred?: Array<string>
+      requested?: {
+        providerID: string
+        modelID: string
+      }
+      legacy?: string
+      candidates?: Array<{
+        providerID: string
+        modelID: string
+        available: boolean
+        local: boolean
+      }>
+      hybridDefault?: "prefer-cloud" | "prefer-local"
+      isPlanner?: boolean
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+            { in: "body", key: "mode" },
+            { in: "body", key: "role" },
+            { in: "body", key: "preferred" },
+            { in: "body", key: "requested" },
+            { in: "body", key: "legacy" },
+            { in: "body", key: "candidates" },
+            { in: "body", key: "hybridDefault" },
+            { in: "body", key: "isPlanner" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<ExecutionDecideResponses, ExecutionDecideErrors, ThrowOnError>({
+      url: "/execution/decide",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+
+  /**
+   * Check local-mode enforcement
+   *
+   * Whether a provider/model is allowed in the current mode; cloud and hybrid always allow.
+   */
+  public enforceLocal<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+      providerID?: string
+      modelID?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+            { in: "body", key: "providerID" },
+            { in: "body", key: "modelID" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<
+      ExecutionEnforceLocalResponses,
+      ExecutionEnforceLocalErrors,
+      ThrowOnError
+    >({
+      url: "/execution/enforce-local",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+}
+
 export class Health extends HeyApiClient {
   /**
    * Check server health
@@ -7210,6 +7497,16 @@ export class AutopilotClient extends HeyApiClient {
   private _tui?: Tui
   get tui(): Tui {
     return (this._tui ??= new Tui({ client: this.client }))
+  }
+
+  private _local?: Local
+  get local(): Local {
+    return (this._local ??= new Local({ client: this.client }))
+  }
+
+  private _execution?: Execution
+  get execution(): Execution {
+    return (this._execution ??= new Execution({ client: this.client }))
   }
 
   private _v2?: V2

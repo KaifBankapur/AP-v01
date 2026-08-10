@@ -3,12 +3,14 @@ import path from "path"
 import { InstanceState } from "@/effect/instance-state"
 import { EffectBridge } from "@/effect/bridge"
 import type { InstanceContext } from "@/project/instance-context"
-import { Effect, Layer, Context, Schema } from "effect"
+import { Effect, Layer, Context, Option, Schema } from "effect"
 import { Config } from "@/config/config"
 import { MCP } from "../mcp"
 import { Skill } from "../skill"
 import PROMPT_INITIALIZE from "./template/initialize.txt"
 import PROMPT_REVIEW from "./template/review.txt"
+import PROMPT_LOCAL from "./template/local.txt"
+import { Local } from "@/local/local"
 import { LegacyEvent } from "@autopilot-ai/schema/legacy-event"
 
 type State = {
@@ -43,9 +45,30 @@ export function hints(template: string) {
   return result
 }
 
+function formatLocalStatus(s: Local.Status): string {
+  const lines = [
+    `mode: ${s.mode}`,
+    `enabled: ${s.enabled ? "yes" : "no"}`,
+    `ollama endpoint: ${s.endpoint}`,
+    `ollama running: ${Option.isSome(s.version) ? `yes (${s.version.value.version})` : "no"}`,
+    `autoStart: ${s.autoStart ? "yes" : "no"}`,
+  ]
+  const models = Option.getOrElse(s.models, () => [])
+  lines.push(`models installed: ${models.length === 0 ? "none" : models.length}`)
+  for (const model of models) {
+    const size =
+      model.size >= 1024 ** 3 ? `${(model.size / 1024 ** 3).toFixed(1)} GB` : `${(model.size / 1024 ** 2).toFixed(1)} MB`
+    const params = model.details?.parameter_size ? `, ${model.details.parameter_size}` : ""
+    const quant = model.details?.quantization_level ? `, ${model.details.quantization_level}` : ""
+    lines.push(`  - ${model.name} (${size}${params}${quant})`)
+  }
+  return lines.join("\n")
+}
+
 export const Default = {
   INIT: "init",
   REVIEW: "review",
+  LOCAL: "local",
 } as const
 
 export interface Interface {
@@ -61,6 +84,7 @@ const layer = Layer.effect(
     const config = yield* Config.Service
     const mcp = yield* MCP.Service
     const skill = yield* Skill.Service
+    const local = yield* Local.Service
 
     const init = Effect.fn("Command.state")(function* (ctx: InstanceContext) {
       const cfg = yield* config.get()
@@ -85,6 +109,15 @@ const layer = Layer.effect(
         },
         subtask: true,
         hints: hints(PROMPT_REVIEW),
+      }
+      commands[Default.LOCAL] = {
+        name: Default.LOCAL,
+        description: "show local AI (Ollama) status",
+        source: "command",
+        get template() {
+          return bridge.promise(local.status().pipe(Effect.map((s) => PROMPT_LOCAL.replace("${status}", formatLocalStatus(s)))))
+        },
+        hints: [],
       }
 
       for (const [name, command] of Object.entries(cfg.command ?? {})) {
@@ -172,6 +205,10 @@ const layer = Layer.effect(
   }),
 )
 
-export const node = LayerNode.make({ service: Service, layer: layer, deps: [Config.node, MCP.node, Skill.node] })
+export const node = LayerNode.make({
+  service: Service,
+  layer: layer,
+  deps: [Config.node, MCP.node, Skill.node, Local.node],
+})
 
 export * as Command from "."

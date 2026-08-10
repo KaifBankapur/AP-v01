@@ -22,6 +22,7 @@ import { useProject } from "../../context/project"
 import { useSync } from "../../context/sync"
 import { useEvent } from "../../context/event"
 import { SplitBorder } from "../../ui/border"
+import { HorizontalDivider, MESSAGE_GUTTER } from "../../ui/design"
 import { useTuiPaths, useTuiTerminalEnvironment } from "../../context/runtime"
 import { Spinner } from "../../component/spinner"
 import { createSyntaxStyleMemo, generateSubtleSyntax, selectedForeground, useTheme } from "../../context/theme"
@@ -38,6 +39,7 @@ import type {
   SessionStatus,
 } from "@autopilot-ai/sdk/v2"
 import { useLocal } from "../../context/local"
+import { useExecution } from "../../context/execution"
 import { Locale } from "../../util/locale"
 import { webSearchProviderLabel } from "../../util/tool-display"
 import { useRenderer, useTerminalDimensions, type JSX } from "@opentui/solid"
@@ -51,6 +53,7 @@ import { DialogMessage } from "./dialog-message"
 import type { PromptInfo } from "../../component/prompt/history"
 import { DialogConfirm } from "../../ui/dialog-confirm"
 import { DialogTimeline } from "./dialog-timeline"
+import { DialogExecutionMode } from "../../component/dialog-execution-mode"
 import { DialogForkFromTimeline } from "./dialog-fork-from-timeline"
 import { DialogSessionRename } from "../../component/dialog-session-rename"
 import { Sidebar } from "./sidebar"
@@ -421,6 +424,7 @@ export function Session() {
   }
 
   const local = useLocal()
+  const execution = useExecution()
 
   function enterChild(sessionID: string) {
     navigate({
@@ -1165,6 +1169,40 @@ export function Session() {
         <box flexDirection="row" flexGrow={1} minHeight={0}>
           <box flexGrow={1} minHeight={0} paddingBottom={1} paddingLeft={2} paddingRight={2} gap={1}>
             <Show when={session()}>
+              <box paddingTop={1} flexDirection="row" justifyContent="space-between" flexShrink={0}>
+                <text fg={theme.textMuted}>AutoPilot</text>
+                <Show when={local.agent.current()} keyed>
+                  {(agent) => (
+                    <box gap={2} flexDirection="row" flexShrink={0}>
+                      <text fg={theme.textMuted}>{agent.name}</text>
+                      <text fg={local.model.current() ? theme.primary : theme.textMuted}>
+                        {local.model.parsed().model}
+                      </text>
+                      <text
+                        fg={
+                          execution.mode() === "local" && execution.running()
+                            ? theme.success
+                            : execution.mode() === "hybrid"
+                              ? theme.warning
+                              : theme.textMuted
+                        }
+                        onMouseUp={() => {
+                          dialog.replace(() => <DialogExecutionMode />)
+                        }}
+                      >
+                        {execution.mode() ?? "cloud"}
+                      </text>
+                    </box>
+                  )}
+                </Show>
+              </box>
+              <box
+                height={1}
+                flexShrink={0}
+                border={["bottom"]}
+                borderColor={theme.borderSubtle}
+                customBorderChars={HorizontalDivider}
+              />
               <scrollbox
                 ref={(r) => (scroll = r)}
                 viewportOptions={{
@@ -1493,7 +1531,7 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
         }}
       </For>
       <Show when={props.parts.some((x) => x.type === "tool" && x.tool === "task")}>
-        <box paddingTop={1} paddingLeft={3}>
+        <box paddingTop={1} paddingLeft={MESSAGE_GUTTER}>
           <text fg={theme.text}>
             {childShortcut()}
             <span style={{ fg: theme.textMuted }}> view subagents</span>
@@ -1600,7 +1638,7 @@ function ReasoningPart(props: { last: boolean; part: ReasoningPart; message: Ass
     <Show when={content()}>
       <box
         ref={(el: BoxRenderable) => alwaysSeparate.add(el)}
-        paddingLeft={3}
+        paddingLeft={MESSAGE_GUTTER}
         marginTop={1}
         flexDirection="column"
         flexShrink={0}
@@ -1611,7 +1649,7 @@ function ReasoningPart(props: { last: boolean; part: ReasoningPart; message: Ass
             open={!inMinimal() || expanded()}
             done={isDone()}
             title={summary().title}
-            duration={isDone() ? Locale.duration(duration()) : undefined}
+            duration={isDone() ? Locale.duration(duration()).replace(/^(\d+(?:\.\d+)?)(ms|s)$/, "$1 $2") : undefined}
           />
         </box>
         <Show when={(!inMinimal() || expanded()) && summary().body}>
@@ -1641,15 +1679,23 @@ function ReasoningHeader(props: {
 }) {
   const { theme } = useTheme()
   const fg = () =>
-    props.open
-      ? RGBA.fromValues(theme.warning.r, theme.warning.g, theme.warning.b, theme.thinkingOpacity)
-      : theme.warning
+    props.done
+      ? theme.textMuted
+      : props.open
+        ? RGBA.fromValues(theme.warning.r, theme.warning.g, theme.warning.b, theme.thinkingOpacity)
+        : theme.warning
 
   return (
     <Switch>
       <Match when={!props.done}>
-        <box flexDirection="row">
-          <Spinner color={fg()}>{props.title ? "Thinking: " + props.title : "Thinking"}</Spinner>
+        <box flexDirection="row" gap={1}>
+          <text fg={fg()}>●</text>
+          <text fg={fg()}>
+            <span>Thinking...</span>
+            <Show when={props.title}>
+              <span> · {props.title}</span>
+            </Show>
+          </text>
         </box>
       </Match>
       <Match when={true}>
@@ -1657,18 +1703,13 @@ function ReasoningHeader(props: {
           <Show when={props.toggleable}>
             <span>{props.open ? "- " : "+ "}</span>
           </Show>
-          <span>Thought</span>
-          <Show when={props.title || props.duration}>
-            <span>: </span>
-          </Show>
+          <span style={{ fg: theme.success }}>✓</span>
+          <span> Thought completed</span>
           <Show when={props.title}>
-            <span>{props.title}</span>
+            <span> · {props.title}</span>
           </Show>
           <Show when={props.duration}>
-            <span>
-              {props.title ? " · " : ""}
-              {props.duration}
-            </span>
+            <span> · {props.duration}</span>
           </Show>
         </text>
       </Match>
@@ -1681,7 +1722,7 @@ function TextPart(props: { last: boolean; part: TextPart; message: AssistantMess
   const { theme, syntax } = useTheme()
   return (
     <Show when={props.part.text.trim()}>
-      <box ref={(el: BoxRenderable) => alwaysSeparate.add(el)} paddingLeft={3} marginTop={1} flexShrink={0}>
+      <box ref={(el: BoxRenderable) => alwaysSeparate.add(el)} paddingLeft={MESSAGE_GUTTER} marginTop={1} flexShrink={0}>
         <markdown
           syntaxStyle={syntax()}
           streaming={true}
@@ -1925,7 +1966,7 @@ export function InlineToolRow(props: {
 }) {
   return (
     <box
-      paddingLeft={3}
+      paddingLeft={MESSAGE_GUTTER}
       onMouseOver={props.onMouseOver}
       onMouseOut={props.onMouseOut}
       onMouseUp={props.onMouseUp}
@@ -1947,7 +1988,6 @@ export function InlineToolRow(props: {
           <Show
             fallback={
               <text
-                paddingLeft={3}
                 fg={props.color}
                 attributes={props.denied ? TextAttributes.STRIKETHROUGH : undefined}
               >
@@ -2006,7 +2046,7 @@ function BlockTool(props: {
       gap={1}
       backgroundColor={hover() ? theme.backgroundMenu : theme.backgroundPanel}
       customBorderChars={SplitBorder.customBorderChars}
-      borderColor={theme.background}
+      borderColor={theme.borderSubtle}
       onMouseOver={() => props.onClick && setHover(true)}
       onMouseOut={() => setHover(false)}
       onMouseUp={() => {

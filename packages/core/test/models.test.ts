@@ -1,4 +1,4 @@
-import { describe, expect, beforeAll, beforeEach, afterAll } from "bun:test"
+import { describe, expect, test, beforeAll, beforeEach, afterAll } from "bun:test"
 import { Effect, Layer, Ref } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/unstable/http"
 import { AppNodeBuilder } from "@autopilot-ai/core/effect/app-node-builder"
@@ -287,4 +287,47 @@ describe("ModelsDev Service", () => {
       expect(final.calls.length).toBeGreaterThanOrEqual(1)
     }),
   )
+})
+
+describe("ModelsDev provider rebrand mapping", () => {
+  test("maps opencode/opencode-go to autopilot/autopilot-go with rebranded env", () => {
+    const catalog: Record<string, ModelsDev.Provider> = {
+      opencode: {
+        id: "opencode",
+        name: "OpenCode Zen",
+        env: ["OPENCODE_API_KEY"],
+        models: {
+          "big-pickle": {
+            id: "big-pickle",
+            name: "Big Pickle",
+            release_date: "2026-01-01",
+            attachment: false,
+            reasoning: false,
+            temperature: true,
+            tool_call: true,
+            limit: { context: 128000, output: 8192 },
+            cost: { input: 0, output: 0 },
+          },
+        },
+      },
+      "opencode-go": {
+        id: "opencode-go",
+        name: "OpenCode Go",
+        env: ["OPENCODE_API_KEY"],
+        models: {},
+      },
+    }
+
+    const mapped = ModelsDev.mapCatalog(catalog)
+
+    expect(mapped["opencode"]).toBeUndefined()
+    expect(mapped["opencode-go"]).toBeUndefined()
+    expect(mapped["autopilot"]).toMatchObject({ id: "autopilot", name: "Autopilot Zen", env: ["AUTOPILOT_API_KEY"] })
+    expect(mapped["autopilot-go"]).toMatchObject({ id: "autopilot-go", name: "Autopilot Go", env: ["AUTOPILOT_API_KEY"] })
+    expect(mapped["autopilot"].models["big-pickle"]).toMatchObject({ cost: { input: 0, output: 0 } })
+  })
+
+  test("leaves non-first-party providers untouched", () => {
+    expect(ModelsDev.mapCatalog(fixture)).toEqual(fixture)
+  })
 })

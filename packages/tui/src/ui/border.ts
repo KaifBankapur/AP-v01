@@ -19,3 +19,13 @@ export const SplitBorder = {
     vertical: "┃",
   },
 }
+
+export const RoundedHeavyBorder = {
+  ...EmptyBorder,
+  topLeft: "╭",
+  topRight: "╮",
+  bottomLeft: "╰",
+  bottomRight: "╯",
+  horizontal: "━",
+  vertical: "┃",
+}

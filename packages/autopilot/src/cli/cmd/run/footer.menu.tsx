@@ -7,6 +7,30 @@ import * as Locale from "@/util/locale"
 
 export const FOOTER_MENU_ROWS = 8
 
+export const EMPTY_BORDER = {
+  topLeft: "",
+  bottomLeft: "",
+  vertical: "",
+  topRight: "",
+  bottomRight: "",
+  horizontal: " ",
+  bottomT: "",
+  topT: "",
+  cross: "",
+  leftT: "",
+  rightT: "",
+}
+
+export const ROUNDED_BORDER = {
+  ...EMPTY_BORDER,
+  topLeft: "╭",
+  topRight: "╮",
+  horizontal: "─",
+  vertical: "│",
+  bottomLeft: "╰",
+  bottomRight: "╯",
+}
+
 export type RunFooterMenuItem = {
   display: string
   description?: string
@@ -238,7 +262,7 @@ export function RunFooterMenu(props: {
         >
           {border() ? (
             <text fg={props.theme().border} wrapMode="none">
-              ┃
+              {" "}
             </text>
           ) : undefined}
           <box
@@ -287,7 +311,7 @@ export function RunFooterMenu(props: {
             <box paddingRight={0} flexDirection="row" backgroundColor={background()}>
               {border() ? (
                 <text fg={props.theme().highlight} bg={background()} wrapMode="none">
-                  {active() ? "▌" : " "}
+                  {active() ? "❯" : " "}
                 </text>
               ) : undefined}
               <box

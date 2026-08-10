@@ -134,6 +134,7 @@ type RuntimeState = {
   selectSubagent?: (sessionID: string | undefined) => void
   session?: Promise<void>
   stream?: Promise<StreamState>
+  executionMode: "cloud" | "local" | "hybrid"
 }
 
 function hasSession(input: RunRuntimeInput, state: RuntimeState) {
@@ -207,6 +208,7 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
     localRows: [],
     sessionTitle: ctx.sessionTitle,
     agent: ctx.agent,
+    executionMode: "cloud",
   }
   const ensureSession = () => {
     if (!input.resolveSession || state.sessionID) {
@@ -361,6 +363,21 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
       log?.write("subagent.select", {
         sessionID,
       })
+    },
+    executionMode: () => state.executionMode,
+    onExecutionMode: async (mode) => {
+      state.executionMode = mode
+      await ctx.sdk.local.setMode({ mode }).catch(() => {})
+    },
+    onExecutionStatus: async () => {
+      const res = await ctx.sdk.local.get().catch(() => undefined)
+      const status = res?.data
+      if (!status) {
+        return "execution status unavailable"
+      }
+
+      const engine = status.airllm?.running ? status.airllm.engine : status.running ? "ollama" : undefined
+      return `execution ${status.mode}${engine ? ` · ${engine}` : ""}${status.enabled ? "" : " · disabled"}`
     },
   })
   const footer = shell.footer

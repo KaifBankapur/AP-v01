@@ -115,10 +115,13 @@ describe("AgentV2", () => {
 
       const agents = yield* agent.all()
       expect(agents.map((item) => String(item.id)).sort()).toEqual([
+        "ask",
         "build",
         "compaction",
+        "debug",
         "explore",
         "general",
+        "multitask",
         "plan",
         "summary",
         "title",
@@ -126,6 +129,39 @@ describe("AgentV2", () => {
       for (const item of agents) {
         expect(item.permissions.some((rule) => rule.action === "bash" && rule.effect !== "deny")).toBe(false)
       }
+    }),
+  )
+
+  it.effect("seeds primary modes in canonical order", () =>
+    Effect.gen(function* () {
+      const agent = yield* AgentV2.Service
+      yield* AgentPlugin.Plugin.effect(
+        host({
+          agent: agentHost(agent),
+        }),
+      ).pipe(
+        Effect.provideService(
+          Location.Service,
+          Location.Service.of(location({ directory: AbsolutePath.make("/project") })),
+        ),
+      )
+
+      const agents = yield* agent.all()
+      expect(agents.map((item) => String(item.id))).toEqual([
+        "ask",
+        "plan",
+        "build",
+        "debug",
+        "multitask",
+        "general",
+        "explore",
+        "compaction",
+        "title",
+        "summary",
+      ])
+      const visible = agents.filter((item) => item.mode === "primary" && !item.hidden)
+      expect(visible.map((item) => String(item.id))).toEqual(["ask", "plan", "build", "debug", "multitask"])
+      expect(visible.map((item) => item.color)).toEqual(["#2563EB", "#F59E0B", "#16A34A", "#DC2626", "#7C3AED"])
     }),
   )
 })

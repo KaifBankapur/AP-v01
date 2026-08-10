@@ -3,6 +3,7 @@ import { createStore } from "solid-js/store"
 import { DateTime } from "luxon"
 import { filter, firstBy, flat, groupBy, mapValues, pipe, uniqueBy, values } from "remeda"
 import { createSimpleContext } from "@autopilot-ai/ui/context"
+import { ExecutionRouter } from "@autopilot-ai/core/execution/router"
 import { useProviders } from "@/hooks/use-providers"
 import { Persist, persisted } from "@/utils/persist"
 
@@ -37,14 +38,19 @@ export const { use: useModels, provider: ModelsProvider } = createSimpleContext(
       }),
     )
 
-    const available = createMemo(() =>
-      providers.connected().flatMap((p) =>
+    const available = createMemo(() => {
+      const all = providers.connected().flatMap((p) =>
         Object.values(p.models).map((m) => ({
           ...m,
           provider: p,
         })),
-      ),
-    )
+      )
+      // Local mode shows only the local engines actually installed on this
+      // machine (Ollama/AirLLM). Cloud and hybrid keep the full catalog so the
+      // picker reacts automatically when the execution mode changes.
+      if (providers.mode() !== "local") return all
+      return all.filter((m) => ExecutionRouter.LOCAL_PROVIDERS.has(m.provider.id))
+    })
 
     const release = createMemo(
       () =>

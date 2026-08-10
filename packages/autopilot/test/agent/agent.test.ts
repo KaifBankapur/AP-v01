@@ -747,8 +747,11 @@ it.instance(
   {
     config: {
       agent: {
-        build: { disable: true },
+        ask: { disable: true },
         plan: { disable: true },
+        build: { disable: true },
+        debug: { disable: true },
+        multitask: { disable: true },
       },
     },
   },

@@ -250,8 +250,8 @@ export function RunPromptBody(props: {
   })
 
   return (
-    <box width="100%">
-      <box paddingTop={1} paddingBottom={1} paddingRight={2}>
+    <box width="100%" padding={0}>
+      <box padding={0}>
         <textarea
           width="100%"
           minHeight={TEXTAREA_MIN_ROWS}
@@ -290,7 +290,7 @@ export function createPromptState(input: PromptInput): PromptState {
       return ""
     }
 
-    return new StyledText([fg(input.theme().muted)('Ask anything... "Fix a TODO in the codebase"')])
+    return new StyledText([fg(input.theme().muted)('Ask AutoPilot... "Fix a TODO in the authentication layer"')])
   })
 
   let history = createPromptHistory(input.history)

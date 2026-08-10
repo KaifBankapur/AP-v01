@@ -28,6 +28,8 @@ import { Command } from "../command"
 import { pathToFileURL, fileURLToPath } from "url"
 import { Config } from "@/config/config"
 import { ConfigMarkdown } from "@/config/markdown"
+import { ConfigLocal } from "@autopilot-ai/core/v1/config/local"
+import { ExecutionRouter } from "@/router/router"
 import { SessionSummary } from "./summary"
 import { NamedError } from "@autopilot-ai/core/util/error"
 import { SessionProcessor } from "./processor"
@@ -140,6 +142,7 @@ const layer = Layer.effect(
     const events = yield* EventV2Bridge.Service
     const flags = yield* RuntimeFlags.Service
     const database = yield* Database.Service
+    const router = yield* ExecutionRouter.Service
     const { db } = database
     const ops = Effect.fn("SessionPrompt.ops")(function* () {
       return {
@@ -596,6 +599,15 @@ const layer = Layer.effect(
       modelID: ModelV2.ID,
       sessionID: SessionID,
     ) {
+      // Local mode never touches cloud providers: reject non-local requests
+      // before the lookup so the user sees the router's reason, not a
+      // connection error from a cloud endpoint.
+      const blocked = yield* router.enforceLocal(providerID, modelID)
+      if (Option.isSome(blocked)) {
+        const error = new NamedError.Unknown({ message: `Local mode: ${blocked.value}` })
+        yield* events.publish(Session.Event.Error, { sessionID, error: error.toObject() })
+        return yield* Effect.die(error)
+      }
       const exit = yield* provider.getModel(providerID, modelID).pipe(Effect.exit)
       if (Exit.isSuccess(exit)) return exit.value
       const err = Cause.squash(exit.cause)
@@ -629,6 +641,24 @@ const layer = Layer.effect(
         .findMessage(sessionID, (m) => m.info.role === "user" && !!m.info.model)
         .pipe(Effect.orDie)
       if (Option.isSome(match) && match.value.info.role === "user") return match.value.info.model
+
+      // Local/hybrid fall back through the execution router so a missing
+      // session model never silently resolves to a cloud default. Cloud mode
+      // keeps the legacy default-model selection untouched.
+      const info = yield* config.get()
+      const local = { ...ConfigLocal.defaults, ...(info.local ?? {}) }
+      if (local.mode === "local" || local.mode === "hybrid") {
+        const decision = yield* router.roleModel("coder")
+        if (decision.tag === "selected") {
+          return {
+            providerID: ProviderV2.ID.make(decision.providerID),
+            modelID: ModelV2.ID.make(decision.modelID),
+          }
+        }
+        const error = new NamedError.Unknown({ message: decision.reason })
+        yield* events.publish(Session.Event.Error, { sessionID, error: error.toObject() })
+        return yield* Effect.die(error)
+      }
       return yield* provider.defaultModel().pipe(Effect.orDie)
     })
 
@@ -1625,6 +1655,7 @@ export const node = LayerNode.make({
     EventV2Bridge.node,
     RuntimeFlags.node,
     Database.node,
+    ExecutionRouter.node,
   ],
 })
 

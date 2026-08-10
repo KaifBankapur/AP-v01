@@ -76,6 +76,7 @@
     "@ai-sdk/xai": "3.0.102",
     "@autopilot-ai/codemode": "workspace:*",
     "@autopilot-ai/llm": "workspace:*",
+    "@autopilot-ai/local": "workspace:*",
     "@autopilot-ai/plugin": "workspace:*",
     "@autopilot-ai/protocol": "workspace:*",
     "@autopilot-ai/schema": "workspace:*",

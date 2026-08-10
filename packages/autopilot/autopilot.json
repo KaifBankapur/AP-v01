@@ -1,0 +1,6 @@
+{
+  "$schema": "https://autopilot.ai/config.json",
+  "local": {
+    "mode": "local"
+  }
+}

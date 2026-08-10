@@ -13,6 +13,8 @@ import { useTheme } from "./theme"
 import { useToast } from "../ui/toast"
 import { useRoute } from "./route"
 import { usePermission } from "./permission"
+import { useExecution } from "./execution"
+import { ExecutionRouter } from "@autopilot-ai/core/execution/router"
 
 export type LocalTheme = {
   secondary: RGBA
@@ -60,10 +62,16 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     const args = useArgs()
     const event = useEvent()
     const permission = usePermission()
+    const execution = useExecution()
+
+    // Local mode only exposes local engines (Ollama/AirLLM); cloud models stay
+    // hidden from recents, favorites, cycling, and the fallback in that mode.
+    const isInMode = (model: { providerID: string }) =>
+      execution.mode() !== "local" || ExecutionRouter.LOCAL_PROVIDERS.has(model.providerID)
 
     function isModelValid(model: { providerID: string; modelID: string }) {
       const provider = sync.data.provider.find((item) => item.id === model.providerID)
-      return !!provider?.models[model.modelID]
+      return !!provider?.models[model.modelID] && isInMode(model)
     }
 
     function getFirstValidModel(...modelFns: (() => { providerID: string; modelID: string } | undefined)[]) {
@@ -80,6 +88,30 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
       const [agentStore, setAgentStore] = createStore({
         current: undefined as string | undefined,
       })
+      const filePath = path.join(paths.state, "agent.json")
+      const persistence = {
+        pending: false,
+        ready: false,
+      }
+      function save() {
+        if (!persistence.ready) {
+          persistence.pending = true
+          return
+        }
+        persistence.pending = false
+        void writeJsonAtomic(filePath, { current: agentStore.current })
+      }
+      readJson<unknown>(filePath)
+        .then((x) => {
+          if (!x || typeof x !== "object") return
+          const current = (x as Record<string, unknown>).current
+          if (typeof current === "string") setAgentStore("current", current)
+        })
+        .catch(() => {})
+        .finally(() => {
+          persistence.ready = true
+          if (persistence.pending) save()
+        })
       const colors = createMemo(() => [
         theme.secondary,
         theme.accent,
@@ -94,7 +126,11 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           return agents()
         },
         current() {
-          return agents().find((x) => x.name === agentStore.current) ?? agents().at(0)
+          return (
+            agents().find((x) => x.name === agentStore.current) ??
+            agents().find((x) => x.name === "build") ??
+            agents().at(0)
+          )
         },
         set(name: string) {
           if (!agents().some((x) => x.name === name))
@@ -103,7 +139,10 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
               message: `Agent not found: ${name}`,
               duration: 3000,
             })
-          setAgentStore("current", name)
+          batch(() => {
+            setAgentStore("current", name)
+            save()
+          })
         },
         move(direction: 1 | -1) {
           batch(() => {
@@ -114,6 +153,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
             if (next >= agents().length) next = 0
             const value = agents()[next]
             setAgentStore("current", value.name)
+            save()
           })
         },
         color(name: string) {
@@ -250,10 +290,10 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           return modelStore.ready
         },
         recent() {
-          return modelStore.recent
+          return modelStore.recent.filter(isInMode)
         },
         favorite() {
-          return modelStore.favorite
+          return modelStore.favorite.filter(isInMode)
         },
         parsed: createMemo(() => {
           const value = currentModel()
@@ -275,7 +315,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         cycle(direction: 1 | -1) {
           const current = currentModel()
           if (!current) return
-          const recent = modelStore.recent
+          const recent = modelStore.recent.filter(isInMode)
           const index = recent.findIndex((x) => x.providerID === current.providerID && x.modelID === current.modelID)
           if (index === -1) return
           let next = index + direction

@@ -18,7 +18,8 @@ import { isRecord } from "@/util/record"
 import type { ConsoleState } from "@autopilot-ai/core/v1/config/console-state"
 import { FSUtil } from "@autopilot-ai/core/fs-util"
 import { InstanceState } from "@/effect/instance-state"
-import { Context, Duration, Effect, Exit, Fiber, Layer, Option, Schema } from "effect"
+import { InstanceRef } from "@/effect/instance-ref"
+import { Context, Duration, Effect, Exit, Fiber, Layer, Option, ScopedCache, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/unstable/http"
 import { EffectFlock } from "@autopilot-ai/core/util/effect-flock"
 import { containsPath, type InstanceContext } from "../project/instance-context"
@@ -632,6 +633,11 @@ const layer = Layer.effect(
 
     const invalidate = Effect.fn("Config.invalidate")(function* () {
       yield* invalidateGlobal
+      // Drop the per-instance config snapshot so the next get() re-reads the
+      // project autopilot.json. InstanceRef is absent outside an instance
+      // (e.g. global-only config tests), so guard on its presence.
+      const instance = yield* InstanceRef
+      if (instance) yield* ScopedCache.invalidate(state.cache, instance.directory)
     })
 
     const updateGlobal = Effect.fn("Config.updateGlobal")(function* (config: Info) {

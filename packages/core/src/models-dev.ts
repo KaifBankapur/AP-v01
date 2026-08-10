@@ -127,6 +127,34 @@ export type Provider = Schema.Schema.Type<typeof Provider>
 
 export const Event = ModelsDev.Event
 
+// models.dev is the upstream catalog and still identifies the first-party Zen
+// gateways as opencode/opencode-go; map them to the rebranded provider ids the
+// rest of the codebase (custom loaders, V2 plugin, priority ordering) expects.
+const REBRAND: Record<string, { id: string; name: string }> = {
+  opencode: { id: "autopilot", name: "Autopilot Zen" },
+  "opencode-go": { id: "autopilot-go", name: "Autopilot Go" },
+}
+
+export function mapCatalog(catalog: Record<string, Provider>): Record<string, Provider> {
+  let result: Record<string, Provider> | undefined
+  for (const [id, provider] of Object.entries(catalog)) {
+    const rebrand = REBRAND[id]
+    if (!rebrand) {
+      if (result) result[id] = provider
+      continue
+    }
+    result ??= { ...catalog }
+    result[rebrand.id] = {
+      ...provider,
+      id: rebrand.id,
+      name: rebrand.name,
+      env: provider.env.map((item) => (item === "OPENCODE_API_KEY" ? "AUTOPILOT_API_KEY" : item)),
+    }
+    delete result[id]
+  }
+  return result ?? catalog
+}
+
 declare const AUTOPILOT_MODELS_DEV: Record<string, Provider> | undefined
 
 export interface Interface {
@@ -226,7 +254,7 @@ const layer = Layer.effect(
 
     const [cachedGet, invalidate] = yield* Effect.cachedInvalidateWithTTL(populate, Duration.infinity)
 
-    const get = (): Effect.Effect<Record<string, Provider>> => cachedGet
+    const get = (): Effect.Effect<Record<string, Provider>> => Effect.map(cachedGet, mapCatalog)
 
     const refresh = Effect.fn("ModelsDev.refresh")(function* (force = false) {
       if (!force && (yield* fresh())) return

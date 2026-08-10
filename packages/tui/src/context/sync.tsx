@@ -436,6 +436,23 @@ export const {
           }
           break
         }
+
+        case "local.mode.updated": {
+          // Switching mode invalidates provider state server-side; refetch so
+          // freshly discovered local models show up immediately instead of on
+          // the next restart.
+          void Promise.all([
+            sdk.client.config.providers({ workspace }, { throwOnError: true }),
+            sdk.client.provider.list({ workspace }, { throwOnError: true }),
+          ]).then(([providers, providerList]) => {
+            batch(() => {
+              setStore("provider", reconcile(providers.data!.providers))
+              setStore("provider_default", reconcile(providers.data!.default))
+              setStore("provider_next", reconcile(providerList.data!))
+            })
+          })
+          break
+        }
       }
     })
 

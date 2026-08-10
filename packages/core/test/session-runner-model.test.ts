@@ -247,6 +247,45 @@ describe("SessionRunnerModel", () => {
     }),
   )
 
+  it.effect("maps catalog native URL models into OpenAI-compatible routes", () =>
+    Effect.gen(function* () {
+      const resolved = yield* SessionRunnerModel.fromCatalogModel(
+        model({ type: "native", url: "http://127.0.0.1:11434/v1", settings: {} }),
+      )
+
+      expect(resolved).toMatchObject({ id: "api-test-model", provider: "test-provider" })
+      expect(resolved.route).toMatchObject({
+        id: "openai-compatible-chat",
+        endpoint: { baseURL: "http://127.0.0.1:11434/v1" },
+        defaults: {
+          headers: { "x-test": "header" },
+          limits: { context: 100, output: 20 },
+          http: { body: { custom_extension: { enabled: true } } },
+        },
+      })
+    }),
+  )
+
+  it.effect("uses native API settings apiKey for bearer auth", () =>
+    Effect.gen(function* () {
+      const resolved = yield* SessionRunnerModel.fromCatalogModel(
+        ModelV2.Info.make({
+          ...model({ type: "native", url: "http://127.0.0.1:11434/v1", settings: { apiKey: "local-secret" } }),
+          request: { headers: {}, body: {} },
+        }),
+      )
+      const headers = yield* resolved.route.auth.apply({
+        request: LLM.request({ model: resolved, prompt: "Hello" }),
+        method: "POST",
+        url: "http://127.0.0.1:11434/v1/chat/completions",
+        body: "{}",
+        headers: Headers.empty,
+      })
+
+      expect(headers.authorization).toBe("Bearer local-secret")
+    }),
+  )
+
   it.effect("uses resolved credentials for bearer auth", () =>
     Effect.gen(function* () {
       const resolved = yield* SessionRunnerModel.fromCatalogModel(
@@ -342,6 +381,9 @@ describe("SessionRunnerModel", () => {
         ),
       ).toBe(false)
       expect(SessionRunnerModel.supported(model({ type: "native", settings: {} }))).toBe(false)
+      expect(
+        SessionRunnerModel.supported(model({ type: "native", url: "http://127.0.0.1:11434/v1", settings: {} })),
+      ).toBe(true)
     }),
   )
 })

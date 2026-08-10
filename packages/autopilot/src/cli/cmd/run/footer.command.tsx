@@ -3,9 +3,9 @@ import { TextAttributes, type InputRenderable, type KeyEvent } from "@opentui/co
 import { useKeyboard, type JSX } from "@opentui/solid"
 import fuzzysort from "fuzzysort"
 import { createEffect, createMemo, createSignal, type Accessor } from "solid-js"
-import { RunFooterMenu, createFooterMenuState, type RunFooterMenuItem } from "./footer.menu"
+import { ROUNDED_BORDER, RunFooterMenu, createFooterMenuState, type RunFooterMenuItem } from "./footer.menu"
 import type { RunFooterTheme } from "./theme"
-import type { FooterQueuedPrompt, FooterSubagentTab, RunCommand, RunInput, RunProvider } from "./types"
+import type { FooterQueuedPrompt, FooterSubagentTab, RunCommand, RunExecutionMode, RunInput, RunProvider } from "./types"
 
 type PanelEntry = RunFooterMenuItem & {
   category: string
@@ -21,6 +21,8 @@ type CommandEntry =
   | (PanelEntry & { action: "variant.cycle" })
   | (PanelEntry & { action: "variant.list" })
   | (PanelEntry & { action: "slash"; name: string })
+  | (PanelEntry & { action: "execution.mode" })
+  | (PanelEntry & { action: "execution.status" })
   | (PanelEntry & { action: "exit" })
 
 type ModelEntry = PanelEntry & {
@@ -44,6 +46,11 @@ type SubagentEntry = PanelEntry & {
   current: boolean
 }
 
+type ModeEntry = PanelEntry & {
+  mode: RunExecutionMode
+  current: boolean
+}
+
 type QueuedEntry = PanelEntry & {
   prompt: FooterQueuedPrompt
 }
@@ -57,36 +64,6 @@ export const RUN_COMMAND_PANEL_ROWS = PANEL_LIST_ROWS + PANEL_FRAME_ROWS
 const SUBAGENT_LIST_ROWS = 12
 export const RUN_SUBAGENT_PANEL_ROWS = SUBAGENT_LIST_ROWS + PANEL_FRAME_ROWS
 const PANEL_PAGE = PANEL_LIST_ROWS - 1
-const PANEL_BORDER = {
-  topLeft: "",
-  bottomLeft: "",
-  vertical: "┃",
-  topRight: "",
-  bottomRight: "",
-  horizontal: " ",
-  bottomT: "",
-  topT: "",
-  cross: "",
-  leftT: "",
-  rightT: "",
-}
-const PANEL_BOTTOM_BORDER = {
-  ...PANEL_BORDER,
-  vertical: "╹",
-}
-const HALF_BLOCK_BORDER = {
-  topLeft: "",
-  bottomLeft: "",
-  vertical: "",
-  topRight: "",
-  bottomRight: "",
-  horizontal: "▀",
-  bottomT: "",
-  topT: "",
-  cross: "",
-  leftT: "",
-  rightT: "",
-}
 
 function countLabel(count: number, total: number, query: string) {
   if (!query.trim()) {
@@ -213,13 +190,18 @@ function PanelShell(props: {
   onQuery: (query: string) => void
   children: JSX.Element
   dark?: boolean
-  chrome?: "default" | "minimal"
 }) {
   const background = () => (props.dark ? props.theme().shade : props.theme().surface)
-  const minimal = () => props.chrome === "minimal"
-  const content = (
-    <>
-      <box height={1} flexShrink={0} backgroundColor={background()} />
+  return (
+    <box
+      width="100%"
+      flexDirection="column"
+      border={true}
+      borderColor={props.theme().border}
+      backgroundColor={background()}
+      customBorderChars={ROUNDED_BORDER}
+      flexShrink={0}
+    >
       <box
         width="100%"
         height={1}
@@ -275,58 +257,6 @@ function PanelShell(props: {
       <box width="100%" flexDirection="column" flexShrink={0} backgroundColor={background()}>
         {props.children}
       </box>
-    </>
-  )
-  return (
-    <box width="100%" flexDirection="column" border={false} backgroundColor="transparent" flexShrink={0}>
-      {minimal() ? (
-        <box width="100%" flexDirection="column" border={false} backgroundColor="transparent" flexShrink={0}>
-          {content}
-        </box>
-      ) : (
-        <box
-          width="100%"
-          flexDirection="column"
-          border={["left"]}
-          borderColor={props.theme().highlight}
-          backgroundColor="transparent"
-          customBorderChars={PANEL_BORDER}
-          flexShrink={0}
-        >
-          {content}
-        </box>
-      )}
-      {minimal() ? (
-        <box width="100%" height={1} border={false} backgroundColor="transparent" flexShrink={0}>
-          <box
-            width="100%"
-            height={1}
-            border={["bottom"]}
-            borderColor={background()}
-            backgroundColor="transparent"
-            customBorderChars={HALF_BLOCK_BORDER}
-          />
-        </box>
-      ) : (
-        <box
-          width="100%"
-          height={1}
-          border={["left"]}
-          borderColor={props.theme().highlight}
-          backgroundColor="transparent"
-          customBorderChars={PANEL_BOTTOM_BORDER}
-          flexShrink={0}
-        >
-          <box
-            width="100%"
-            height={1}
-            border={["bottom"]}
-            borderColor={background()}
-            backgroundColor="transparent"
-            customBorderChars={HALF_BLOCK_BORDER}
-          />
-        </box>
-      )}
     </box>
   )
 }
@@ -349,6 +279,9 @@ export function RunCommandMenuBody(props: {
   onCommand: (name: string) => void
   onNew: () => void
   onExit: () => void
+  executionMode: RunExecutionMode
+  onExecutionMode: () => void
+  onExecutionStatus: () => void
 }) {
   let field: InputRenderable | undefined
   const [query, setQuery] = createSignal("")
@@ -439,6 +372,19 @@ export function RunCommandMenuBody(props: {
             },
           ]
         : []),
+      {
+        action: "execution.mode",
+        category: "Local",
+        display: "Execution mode",
+        footer: props.executionMode,
+        keywords: "execution mode cloud local hybrid",
+      },
+      {
+        action: "execution.status",
+        category: "Local",
+        display: "Execution status",
+        keywords: "execution status local cloud hybrid engine",
+      },
     ]
     const commands = (props.commands() ?? [])
       .filter((item) => item.source !== "skill" && !builtins.includes(item.name))
@@ -504,6 +450,16 @@ export function RunCommandMenuBody(props: {
       return
     }
 
+    if (item.action === "execution.mode") {
+      props.onExecutionMode()
+      return
+    }
+
+    if (item.action === "execution.status") {
+      props.onExecutionStatus()
+      return
+    }
+
     if (item.action === "exit") {
       props.onExit()
       return
@@ -552,7 +508,6 @@ export function RunCommandMenuBody(props: {
       }}
       onQuery={setQuery}
       dark
-      chrome="minimal"
     >
       <RunFooterMenu
         theme={props.theme}
@@ -655,7 +610,6 @@ export function RunSubagentSelectBody(props: {
       }}
       onQuery={setQuery}
       dark
-      chrome="minimal"
     >
       <RunFooterMenu
         theme={props.theme}
@@ -752,7 +706,6 @@ export function RunQueuedPromptSelectBody(props: {
       }}
       onQuery={setQuery}
       dark
-      chrome="minimal"
     >
       <RunFooterMenu
         theme={props.theme}
@@ -829,7 +782,6 @@ export function RunSkillSelectBody(props: {
       }}
       onQuery={setQuery}
       dark
-      chrome="minimal"
     >
       <RunFooterMenu
         theme={props.theme}
@@ -927,7 +879,6 @@ export function RunVariantSelectBody(props: {
       }}
       onQuery={setQuery}
       dark
-      chrome="minimal"
     >
       <RunFooterMenu
         theme={props.theme}
@@ -1048,7 +999,6 @@ export function RunModelSelectBody(props: {
       }}
       onQuery={setQuery}
       dark
-      chrome="minimal"
     >
       <RunFooterMenu
         theme={props.theme}
@@ -1064,6 +1014,99 @@ export function RunModelSelectBody(props: {
         grouped={!query().trim()}
         background
         headerColor={props.theme().muted}
+      />
+    </PanelShell>
+  )
+}
+
+export function RunExecutionModeSelectBody(props: {
+  theme: Accessor<RunFooterTheme>
+  current: RunExecutionMode
+  onClose: () => void
+  onSelect: (mode: RunExecutionMode) => void
+}) {
+  let field: InputRenderable | undefined
+  const [query, setQuery] = createSignal("")
+  const MODES: { mode: RunExecutionMode; title: string; description: string }[] = [
+    { mode: "cloud", title: "Cloud", description: "all requests route to cloud providers" },
+    { mode: "local", title: "Local", description: "run models on this machine" },
+    { mode: "hybrid", title: "Hybrid", description: "cloud-first with local fallback" },
+  ]
+  const entries = createMemo<ModeEntry[]>(() =>
+    MODES.map((item) => ({
+      category: "",
+      display: item.title,
+      description: item.description,
+      keywords: `${item.mode} ${item.title} execution mode`,
+      mode: item.mode,
+      current: props.current === item.mode,
+    })),
+  )
+  const items = createMemo<ModeEntry[]>(() => match(query(), entries()))
+  const menu = createFooterMenuState({ count: () => items().length, limit: PANEL_LIST_ROWS })
+  const pick = (item: ModeEntry) => {
+    props.onSelect(item.mode)
+  }
+  const select = () => {
+    const item = items()[menu.selected()]
+    if (!item) {
+      return
+    }
+
+    pick(item)
+  }
+
+  createEffect(() => {
+    query()
+    menu.reset()
+  })
+
+  createEffect(() => {
+    if (query().trim()) {
+      return
+    }
+
+    const index = items().findIndex((item) => item.current)
+    if (index !== -1) {
+      menu.reveal(index)
+    }
+  })
+
+  useKeyboard((event) => {
+    if (event.defaultPrevented) {
+      return
+    }
+
+    handleKey({ event, menu, field: () => field, setQuery, select, close: props.onClose })
+  })
+
+  return (
+    <PanelShell
+      title="Select execution mode"
+      query={query()}
+      count={items().length}
+      total={entries().length}
+      placeholder="Search"
+      theme={props.theme}
+      inputRef={(input) => {
+        field = input
+      }}
+      onQuery={setQuery}
+      dark
+    >
+      <RunFooterMenu
+        theme={props.theme}
+        items={items}
+        selected={menu.selected}
+        offset={menu.offset}
+        rows={() => PANEL_LIST_ROWS}
+        limit={PANEL_LIST_ROWS}
+        empty="No results found"
+        border={false}
+        paddingLeft={PANEL_PAD}
+        paddingRight={PANEL_PAD}
+        grouped={false}
+        background
       />
     </PanelShell>
   )

@@ -1,13 +1,14 @@
 // Entry and exit splash banners for direct interactive mode scrollback.
 //
-// Renders the full Autopilot entry logo and a compact [O] exit badge, plus
+// Renders the full AutoPilot wordmark from the canonical logo module, plus
 // session metadata and the resume command. These are scrollback snapshots, so
 // they become immutable terminal history once committed.
 //
 // Both variants use a cell-based renderer. cells() classifies each character
 // in the source template as text, full-block, half-block-mix, or
 // half-block-top, and draw() renders it with foreground/background shadow
-// colors from the theme.
+// colors from the theme. The wordmark's left half is dimmed and its right half
+// is rendered in the bright theme color, mirroring the home-screen logo.
 import {
   BoxRenderable,
   type ColorInput,
@@ -18,7 +19,7 @@ import {
   type ScrollbackWriter,
 } from "@opentui/core"
 import * as Locale from "@/util/locale"
-import { go } from "@/cli/logo"
+import { logo } from "@/cli/logo"
 import type { RunSplashTheme } from "./theme"
 
 export const SPLASH_TITLE_LIMIT = 50
@@ -171,58 +172,57 @@ function draw(
   }
 }
 
+function drawWordmark(
+  lines: Array<{ left: number; top: number; text: string; fg: ColorInput; bg?: ColorInput; attrs?: number }>,
+  top: number,
+  theme: RunSplashTheme,
+): number {
+  const leftWidth = logo.left[0]?.length ?? 0
+  for (let i = 0; i < logo.left.length; i += 1) {
+    draw(lines, logo.left[i] ?? "", {
+      left: 0,
+      top: top + i,
+      fg: theme.left,
+      shadow: theme.leftShadow,
+    })
+    draw(lines, logo.right[i] ?? "", {
+      left: leftWidth + 1,
+      top: top + i,
+      fg: theme.right,
+      shadow: theme.rightShadow,
+      attrs: TextAttributes.BOLD,
+    })
+  }
+  return leftWidth + 1 + (logo.right[0]?.length ?? 0)
+}
+
 function build(input: SplashWriterInput, kind: "entry" | "exit", ctx: ScrollbackRenderContext): ScrollbackSnapshot {
   const width = Math.max(1, ctx.width)
   const meta = splashMeta(input)
   const lines: Array<{ left: number; top: number; text: string; fg: ColorInput; bg?: ColorInput; attrs?: number }> = []
   const left = input.theme.left
   const right = input.theme.right
-  const leftShadow = input.theme.leftShadow
-  let height = 1
+  const top = 1
 
   if (kind === "entry") {
-    const mark = go.right.slice(1)
-    const top = 1
-    const body_left = (mark[0]?.length ?? 0) + 2
+    const body_left = drawWordmark(lines, top, input.theme) + 2
 
-    for (let i = 0; i < mark.length; i += 1) {
-      draw(lines, mark[i] ?? "", {
-        left: 0,
-        top: top + i,
-        fg: left,
-        shadow: leftShadow,
-      })
-    }
-
-    push(lines, body_left, top, "Autopilot", right, undefined, TextAttributes.BOLD)
     if (input.detail) {
       push(
         lines,
         body_left,
-        top + 1,
+        top,
         Locale.truncateMiddle(input.detail, Math.max(1, width - body_left)),
         left,
         undefined,
       )
     }
-    height = top + mark.length
   }
 
   if (kind === "exit") {
-    const mark = go.right.slice(1)
-    const top = 1
-    const body_left = (mark[0]?.length ?? 0) + 2
+    const body_left = drawWordmark(lines, top, input.theme) + 2
     const session = "Session  "
     const label = "Continue "
-
-    for (let i = 0; i < mark.length; i += 1) {
-      draw(lines, mark[i] ?? "", {
-        left: 0,
-        top: top + i,
-        fg: left,
-        shadow: leftShadow,
-      })
-    }
 
     if (input.showSession !== false) {
       push(lines, body_left, top, session, left, undefined, TextAttributes.DIM)
@@ -239,8 +239,9 @@ function build(input: SplashWriterInput, kind: "entry" | "exit", ctx: Scrollback
       undefined,
       TextAttributes.BOLD,
     )
-    height = top + mark.length
   }
+
+  const height = top + logo.left.length
 
   const root = new BoxRenderable(ctx.renderContext, {
     position: "absolute",

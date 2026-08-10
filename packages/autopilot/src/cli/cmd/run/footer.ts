@@ -52,6 +52,7 @@ import type {
   RunAgent,
   RunCommand,
   RunDiffStyle,
+  RunExecutionMode,
   RunInput,
   RunPrompt,
   RunProvider,
@@ -92,6 +93,9 @@ type RunFooterOptions = {
   onCycleVariant?: () => CycleResult | void
   onModelSelect?: (model: NonNullable<RunInput["model"]>) => CycleResult | void | Promise<CycleResult | void>
   onVariantSelect?: (variant: string | undefined) => CycleResult | void | Promise<CycleResult | void>
+  executionMode: () => RunExecutionMode
+  onExecutionMode?: (mode: RunExecutionMode) => void | Promise<void>
+  onExecutionStatus?: () => string | void | Promise<string | void>
   onInterrupt?: () => void
   onBackground?: () => void
   onEditorOpen: (input: { value: string }) => Promise<string | undefined>
@@ -337,6 +341,9 @@ export class RunFooter implements FooterApi {
               onExit: () => footer.close(),
               onModelSelect: footer.handleModelSelect,
               onVariantSelect: footer.handleVariantSelect,
+              executionMode: options.executionMode,
+              onExecutionMode: footer.handleExecutionModeSelect,
+              onExecutionStatus: footer.handleExecutionStatus,
               onRows: footer.syncRows,
               onLayout: footer.syncLayout,
               onStatus: footer.setStatus,
@@ -708,6 +715,8 @@ export class RunFooter implements FooterApi {
                 ? 1 + MODEL_ROWS
                 : this.promptRoute.type === "variant"
                   ? 1 + VARIANT_ROWS
+                  : this.promptRoute.type === "execution-mode"
+                    ? 1 + MODEL_ROWS
                   : this.promptRoute.type === "queued-menu"
                     ? 1 + this.subagentMenuRows
                     : this.promptRoute.type === "subagent-menu"
@@ -902,6 +911,44 @@ export class RunFooter implements FooterApi {
         }
       })
       .catch(() => {})
+  }
+
+  private handleExecutionModeSelect = (mode: RunExecutionMode): void => {
+    if (this.isClosed) {
+      return
+    }
+
+    void Promise.resolve()
+      .then(() => this.options.onExecutionMode?.(mode))
+      .then(() => {
+        if (this.isClosed) {
+          return
+        }
+
+        this.setNotice(`execution mode ${mode}`)
+      })
+      .catch(() => {
+        this.setNotice(`failed to set execution mode ${mode}`)
+      })
+  }
+
+  private handleExecutionStatus = (): void => {
+    if (this.isClosed) {
+      return
+    }
+
+    void Promise.resolve()
+      .then(() => this.options.onExecutionStatus?.())
+      .then((result) => {
+        if (this.isClosed) {
+          return
+        }
+
+        this.setNotice(result || `execution mode ${this.options.executionMode()}`)
+      })
+      .catch(() => {
+        this.setNotice("failed to read execution status")
+      })
   }
 
   private clearInterruptTimer(): void {

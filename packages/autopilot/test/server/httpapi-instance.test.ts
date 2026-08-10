@@ -8,6 +8,8 @@ import * as Socket from "effect/unstable/socket/Socket"
 import { WorkspaceV2 } from "@autopilot-ai/core/workspace"
 import { ControlPaths } from "../../src/server/routes/instance/httpapi/groups/control"
 import { InstancePaths } from "../../src/server/routes/instance/httpapi/groups/instance"
+import { LocalPaths } from "../../src/server/routes/instance/httpapi/groups/local"
+import { RouterPaths } from "../../src/server/routes/instance/httpapi/groups/router"
 import { SessionPaths } from "../../src/server/routes/instance/httpapi/groups/session"
 import { ProjectV2 } from "@autopilot-ai/core/project"
 import { QuestionID } from "../../src/question/schema"
@@ -230,6 +232,23 @@ describe("instance HttpApi", () => {
     }),
   )
 
+  it.live(
+    "serves the local command from /command",
+    () =>
+      Effect.gen(function* () {
+        const dir = yield* tmpdirScoped({ git: true })
+        const response = yield* HttpClientRequest.get(InstancePaths.command).pipe(
+          directoryHeader(dir),
+          HttpClient.execute,
+        )
+
+        expect(response.status).toBe(200)
+        const commands = yield* response.json
+        expect(commands).toContainEqual(expect.objectContaining({ name: "local", source: "command" }))
+      }),
+    { timeout: 60000 },
+  )
+
   it.live("serves path and VCS read endpoints", () =>
     Effect.gen(function* () {
       const dir = yield* tmpdirScoped({ git: true })
@@ -261,5 +280,68 @@ describe("instance HttpApi", () => {
         expect.objectContaining({ file: "changed.txt", additions: 1, status: "added" }),
       )
     }),
+  )
+
+  it.live("serves local status and persists execution mode", () =>
+    Effect.gen(function* () {
+      const dir = yield* tmpdirScoped({ git: true, config: { local: { mode: "hybrid", enabled: true } } })
+
+      const get = yield* HttpClientRequest.get(LocalPaths.get).pipe(directoryHeader(dir), HttpClient.execute)
+      expect(get.status).toBe(200)
+      expect(yield* get.json).toMatchObject({
+        mode: "hybrid",
+        enabled: true,
+        running: expect.any(Boolean),
+        airllm: { engine: "airllm", running: expect.any(Boolean) },
+      })
+
+      const setMode = yield* HttpClientRequest.post(LocalPaths.setMode).pipe(
+        directoryHeader(dir),
+        HttpClientRequest.bodyJson({ mode: "local" }),
+        Effect.flatMap(HttpClient.execute),
+      )
+      expect(setMode.status).toBe(200)
+      expect(yield* setMode.json).toMatchObject({ mode: "local" })
+
+      const persisted = yield* HttpClientRequest.get(LocalPaths.get).pipe(directoryHeader(dir), HttpClient.execute)
+      expect(yield* persisted.json).toMatchObject({ mode: "local" })
+    }),
+    { timeout: 60000 },
+  )
+
+  it.live("lists execution candidates and resolves a role decision", () =>
+    Effect.gen(function* () {
+      const dir = yield* tmpdirScoped({ git: true, config: { local: { mode: "hybrid", enabled: true } } })
+
+      const candidates = yield* HttpClientRequest.get(RouterPaths.candidates).pipe(
+        directoryHeader(dir),
+        HttpClient.execute,
+      )
+      expect(candidates.status).toBe(200)
+      const body = (yield* candidates.json) as {
+        candidates: Array<{ providerID: string; modelID: string; available: boolean; local: boolean }>
+      }
+      expect(Array.isArray(body.candidates)).toBe(true)
+      expect(body.candidates.length).toBeGreaterThan(0)
+      for (const candidate of body.candidates) {
+        expect(typeof candidate.providerID).toBe("string")
+        expect(typeof candidate.modelID).toBe("string")
+        expect(typeof candidate.available).toBe("boolean")
+        expect(typeof candidate.local).toBe("boolean")
+      }
+      // The live Ollama daemon this suite depends on is registered as a local provider.
+      expect(body.candidates.some((c) => c.providerID === "ollama")).toBe(true)
+
+      const role = yield* HttpClientRequest.get(RouterPaths.role("planner")).pipe(
+        directoryHeader(dir),
+        HttpClient.execute,
+      )
+      expect(role.status).toBe(200)
+      const decision = (yield* role.json) as { tag: string; role: string; plan: Array<unknown> }
+      expect(decision.role).toBe("planner")
+      expect(["selected", "unavailable"]).toContain(decision.tag)
+      expect(Array.isArray(decision.plan)).toBe(true)
+    }),
+    { timeout: 60000 },
   )
 })

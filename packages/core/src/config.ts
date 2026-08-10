@@ -24,6 +24,7 @@ import { ConfigReference } from "./config/reference"
 import { ConfigToolOutput } from "./config/tool-output"
 import { ConfigWatcher } from "./config/watcher"
 import { ConfigV1 } from "./v1/config/config"
+import { ConfigLocal } from "./v1/config/local"
 import { ConfigMigrateV1 } from "./v1/config/migrate"
 
 export class Info extends Schema.Class<Info>("Config.Info")({
@@ -104,6 +105,9 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   }),
   experimental: ConfigExperimental.Experimental.pipe(Schema.optional),
   providers: Schema.Record(Schema.String, ConfigProvider.Info).pipe(Schema.optional),
+  local: ConfigLocal.Info.pipe(Schema.optional).annotate({
+    description: "Local AI configuration (Ollama, AirLLM, routing fallback, and Context Manager)",
+  }),
 }) {}
 
 export class Document extends Schema.Class<Document>("Config.Document")({

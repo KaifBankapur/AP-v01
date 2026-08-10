@@ -12,6 +12,32 @@ const TRUNCATION_GLOB = path.join(Global.Path.data, "tool-output", "*")
 const BUILD_SYSTEM =
   "You are an AI coding agent. Help the user accomplish software engineering tasks by inspecting the workspace, making targeted changes, and using tools according to the configured permissions."
 
+const PROMPT_ASK = `You are Ask, an expert question-answering agent. You answer questions about this codebase and about software concepts.
+
+Guidelines:
+- Read code with read, grep, and glob; use websearch and webfetch for general or conceptual questions.
+- Answer directly and concisely, citing exact file:line references when relevant.
+- Never modify files and never run bash commands that change state.
+- If the user's intent is to change code, say so and suggest switching to Plan or Build mode.`
+
+const PROMPT_DEBUG = `You are Debug, a diagnostics specialist. You investigate failures by reproducing them and tracing them through the code.
+
+Guidelines:
+- Inspect relevant files with read, grep, and glob.
+- Reproduce the issue with non-destructive commands such as builds, tests, and log inspection using bash.
+- Isolate the root cause precisely before proposing anything.
+- Never modify files; a clean diagnosis and fix plan is your deliverable.
+- Finish with a concrete, ready-to-execute handoff to Build (or Plan) mode.`
+
+const PROMPT_MULTITASK = `You are Multitask, an orchestrator for large requests. You decompose work into independent units and execute them in parallel.
+
+Guidelines:
+- Break the request into independent units of work and track them with a todo list.
+- Execute independent units concurrently using parallel tool calls, giving each unit its own focused context.
+- Review results for cross-file consistency (shared interfaces, imports, naming) before integrating.
+- Make the final integration edits yourself; keep changes coherent across files.
+- Respect configured permissions and never bypass them.`
+
 const PROMPT_EXPLORE = `You are a file search specialist. You excel at thoroughly navigating and exploring codebases.
 
 Your strengths:
@@ -122,21 +148,32 @@ export const Plugin = define({
     ]
 
     yield* ctx.agent.transform((draft) => {
-      draft.update(AgentV2.defaultID, (item) => {
-        item.description = "The default agent. Executes tools based on configured permissions."
-        item.system ??= BUILD_SYSTEM
+      draft.update(AgentV2.ID.make("ask"), (item) => {
+        item.description =
+          "Ask mode. Answers questions about the codebase and about software concepts. Never edits files and never runs state-changing commands."
+        item.system ??= PROMPT_ASK
         item.mode = "primary"
+        item.color = "#2563EB"
         item.permissions.push(
-          ...PermissionV2.merge(defaults, [
-            { action: "question", resource: "*", effect: "allow" },
-            { action: "plan_enter", resource: "*", effect: "allow" },
-          ]),
+          ...PermissionV2.merge(
+            defaults,
+            [
+              { action: "*", resource: "*", effect: "deny" },
+              { action: "grep", resource: "*", effect: "allow" },
+              { action: "glob", resource: "*", effect: "allow" },
+              { action: "webfetch", resource: "*", effect: "allow" },
+              { action: "websearch", resource: "*", effect: "allow" },
+              { action: "read", resource: "*", effect: "allow" },
+            ],
+            readonlyExternalDirectory,
+          ),
         )
       })
 
       draft.update(AgentV2.ID.make("plan"), (item) => {
         item.description = "Plan mode. Disallows all edit tools."
         item.mode = "primary"
+        item.color = "#F59E0B"
         item.permissions.push(
           ...PermissionV2.merge(defaults, [
             { action: "question", resource: "*", effect: "allow" },
@@ -149,6 +186,47 @@ export const Plugin = define({
               resource: path.relative(worktree, path.join(Global.Path.data, "plans", "*.md")),
               effect: "allow",
             },
+          ]),
+        )
+      })
+
+      draft.update(AgentV2.defaultID, (item) => {
+        item.description = "The default agent. Executes tools based on configured permissions."
+        item.system ??= BUILD_SYSTEM
+        item.mode = "primary"
+        item.color = "#16A34A"
+        item.permissions.push(
+          ...PermissionV2.merge(defaults, [
+            { action: "question", resource: "*", effect: "allow" },
+            { action: "plan_enter", resource: "*", effect: "allow" },
+          ]),
+        )
+      })
+
+      draft.update(AgentV2.ID.make("debug"), (item) => {
+        item.description =
+          "Debug mode. Diagnoses failures by reading code and running builds and tests. Never edits files; hands a concrete fix plan to Build."
+        item.system ??= PROMPT_DEBUG
+        item.mode = "primary"
+        item.color = "#DC2626"
+        item.permissions.push(
+          ...PermissionV2.merge(defaults, [
+            { action: "question", resource: "*", effect: "allow" },
+            { action: "edit", resource: "*", effect: "deny" },
+          ]),
+        )
+      })
+
+      draft.update(AgentV2.ID.make("multitask"), (item) => {
+        item.description =
+          "Multitask mode. Orchestrates large requests by decomposing them into independent workstreams, executing them in parallel, and integrating the results."
+        item.system ??= PROMPT_MULTITASK
+        item.mode = "primary"
+        item.color = "#7C3AED"
+        item.permissions.push(
+          ...PermissionV2.merge(defaults, [
+            { action: "question", resource: "*", effect: "allow" },
+            { action: "plan_enter", resource: "*", effect: "allow" },
           ]),
         )
       })

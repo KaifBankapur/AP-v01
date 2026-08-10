@@ -1,9 +1,13 @@
 // Footer layout
 //
 // Renders the footer region as a compact vertical stack:
-//   1. Single-line composer or active footer body
+//   1. A single rounded floating composer card (editor + metadata row) or
+//      an active footer body (command palette, model select, subagents, ...)
 //   2. Optional autocomplete/menu panels below the composer
-//   3. A statusline-style footer row carrying state, hints, and model info
+//
+// The composer card is the centerpiece of AutoPilot CLI: the prompt editor
+// dominates, model/execution metadata sits bottom-left, and the decorative
+// attach + send actions sit bottom-right.
 //
 // All state comes from the parent RunFooter through SolidJS signals.
 // The view itself is stateless except for derived memos.
@@ -15,13 +19,14 @@ import { createColors, createFrames } from "@autopilot-ai/tui/ui/spinner"
 import {
   RUN_SUBAGENT_PANEL_ROWS,
   RunCommandMenuBody,
+  RunExecutionModeSelectBody,
   RunModelSelectBody,
   RunQueuedPromptSelectBody,
   RunSkillSelectBody,
   RunSubagentSelectBody,
   RunVariantSelectBody,
 } from "./footer.command"
-import { FOOTER_MENU_ROWS, RunFooterMenu } from "./footer.menu"
+import { EMPTY_BORDER, FOOTER_MENU_ROWS, ROUNDED_BORDER, RunFooterMenu } from "./footer.menu"
 import { RunFooterSubagentBody } from "./footer.subagent"
 import { RunPromptBody, createPromptState } from "./footer.prompt"
 import { RunPermissionBody } from "./footer.permission"
@@ -47,6 +52,7 @@ import type {
   RunAgent,
   RunCommand,
   RunDiffStyle,
+  RunExecutionMode,
   RunInput,
   RunPrompt,
   RunProvider,
@@ -57,20 +63,6 @@ import type { RunTheme } from "./theme"
 import { modelInfo } from "./variant.shared"
 
 registerAutopilotSpinner()
-
-const EMPTY_BORDER = {
-  topLeft: "",
-  bottomLeft: "",
-  vertical: "",
-  topRight: "",
-  bottomRight: "",
-  horizontal: " ",
-  bottomT: "",
-  topT: "",
-  cross: "",
-  leftT: "",
-  rightT: "",
-}
 
 type RunFooterViewProps = {
   directory: string
@@ -106,6 +98,9 @@ type RunFooterViewProps = {
   onExit: () => void
   onModelSelect: (model: NonNullable<RunInput["model"]>) => void
   onVariantSelect: (variant: string | undefined) => void
+  executionMode: () => RunExecutionMode
+  onExecutionMode: (mode: RunExecutionMode) => void
+  onExecutionStatus: () => void
   onRows: (rows: number) => void
   onLayout: (input: { route: FooterPromptRoute; autocomplete: boolean; subagentRows: number }) => void
   onStatus: (text: string) => void
@@ -142,6 +137,7 @@ export function RunFooterView(props: RunFooterViewProps) {
   const skilling = createMemo(() => active().type === "prompt" && route().type === "skill")
   const modeling = createMemo(() => active().type === "prompt" && route().type === "model")
   const varianting = createMemo(() => active().type === "prompt" && route().type === "variant")
+  const modeSelecting = createMemo(() => active().type === "prompt" && route().type === "execution-mode")
   const panel = createMemo(
     () =>
       active().type === "permission" ||
@@ -151,7 +147,8 @@ export function RunFooterView(props: RunFooterViewProps) {
       commanding() ||
       skilling() ||
       modeling() ||
-      varianting(),
+      varianting() ||
+      modeSelecting(),
   )
   const selected = createMemo(() => {
     const current = route()
@@ -179,42 +176,6 @@ export function RunFooterView(props: RunFooterViewProps) {
     const current = route()
     return current.type === "subagent" ? subagent().details[current.sessionID] : undefined
   })
-  const command = useKeymapSelector(
-    (keymap: OpenTuiKeymap) =>
-      formatKeySequence(
-        keymap
-          .getCommandBindings({ visibility: "registered", commands: ["command.palette.show"] })
-          .get("command.palette.show")?.[0]?.sequence,
-        props.tuiConfig,
-      ) ?? "",
-  )
-  const subagentShortcut = useKeymapSelector(
-    (keymap: OpenTuiKeymap) =>
-      formatKeySequence(
-        keymap
-          .getCommandBindings({ visibility: "registered", commands: ["session.child.first"] })
-          .get("session.child.first")?.[0]?.sequence,
-        props.tuiConfig,
-      ) ?? "",
-  )
-  const queuedShortcut = useKeymapSelector(
-    (keymap: OpenTuiKeymap) =>
-      formatKeySequence(
-        keymap
-          .getCommandBindings({ visibility: "registered", commands: ["session.queued_prompts"] })
-          .get("session.queued_prompts")?.[0]?.sequence,
-        props.tuiConfig,
-      ) ?? "",
-  )
-  const backgroundShortcut = useKeymapSelector(
-    (keymap: OpenTuiKeymap) =>
-      formatKeySequence(
-        keymap
-          .getCommandBindings({ visibility: "registered", commands: ["session.background"] })
-          .get("session.background")?.[0]?.sequence,
-        props.tuiConfig,
-      ) ?? "",
-  )
   const interrupt = useKeymapSelector(
     (keymap: OpenTuiKeymap) =>
       formatKeySequence(
@@ -242,7 +203,6 @@ export function RunFooterView(props: RunFooterViewProps) {
   const busy = createMemo(() => props.state().phase === "running")
   const armed = createMemo(() => props.state().interrupt > 0)
   const exiting = createMemo(() => props.state().exit > 0)
-  const queue = createMemo(() => props.state().queue)
   const usage = createMemo(() => props.state().usage)
   const interruptLabel = createMemo(() => {
     if (!interrupt()) {
@@ -308,6 +268,11 @@ export function RunFooterView(props: RunFooterViewProps) {
 
   const openVariant = () => {
     setRoute({ type: "variant" })
+    props.onSubagentSelect?.(undefined)
+  }
+
+  const openExecutionMode = () => {
+    setRoute({ type: "execution-mode" })
     props.onSubagentSelect?.(undefined)
   }
 
@@ -416,6 +381,13 @@ export function RunFooterView(props: RunFooterViewProps) {
 
     return shell() ? "Shell mode" : ""
   })
+  const statusDetail = createMemo(() => {
+    if (exiting()) {
+      return `Press ${clearShortcut() || "ctrl+c"} again to exit`
+    }
+
+    return stateStatus().length > 0 ? stateStatus() : ""
+  })
   const activityMeta = createMemo(() => {
     if (!responsive().statusline.showActivityMeta || usage().length === 0) {
       return ""
@@ -451,43 +423,18 @@ export function RunFooterView(props: RunFooterViewProps) {
 
     return theme().muted
   })
-  const statuslineBackground = createMemo(() => theme().status)
   const hasActivityMeta = createMemo(() => activityMeta().length > 0)
   const hasModelStatus = createMemo(() => responsive().statusline.showModel && Boolean(modelStatus()))
-  const contextHints = createMemo(() => {
-    if (!prompt() || shell() || !responsive().statusline.showContextHints) {
-      return []
-    }
-
-    const items: Array<{ kind: string; key: string; label: string }> = []
-    if (foregroundSubagents() && backgroundShortcut()) {
-      items.push({ kind: "background", key: backgroundShortcut(), label: "background" })
-    }
-    if (queuedPrompts().length > 0 && queuedShortcut()) {
-      items.push({ kind: "queued", key: queuedShortcut(), label: `${queue()} queued` })
-    }
-    if (activeTabs().length > 0 && subagentShortcut()) {
-      items.push({ kind: "subagents", key: subagentShortcut(), label: "subagents" })
-    }
-
-    const limit = responsive().statusline.contextHintLimit
-    return limit === undefined ? items : items.slice(0, limit)
-  })
-  const hasContextHints = createMemo(() => contextHints().length > 0)
-  const commandHint = createMemo(() => {
-    if (!prompt() || !responsive().statusline.showCommandHint) {
-      return
-    }
-
-    if (shell()) {
-      return { key: "esc", label: "normal" }
-    }
-
-    if (command()) {
-      return { key: command(), label: "cmd" }
+  const executionModeTitle = createMemo(() => {
+    switch (props.executionMode()) {
+      case "local":
+        return "Local"
+      case "hybrid":
+        return "Hybrid"
+      default:
+        return "Cloud"
     }
   })
-  const sectionSeparator = () => <span style={{ fg: theme().muted }}>· </span>
 
   createEffect(() => {
     props.onRequestExit?.(composer.requestExit)
@@ -668,15 +615,91 @@ export function RunFooterView(props: RunFooterViewProps) {
                     <box width="100%" flexGrow={1} flexShrink={1} flexDirection="column">
                       <Switch>
                         <Match when={active().type === "prompt" && route().type === "composer"}>
-                          <RunPromptBody
-                            theme={theme}
-                            background={() => runTheme().background}
-                            placeholder={composer.placeholder}
-                            onSubmit={composer.onSubmit}
-                            onKeyDown={composer.onKeyDown}
-                            onContentChange={composer.onContentChange}
-                            bind={composer.bind}
-                          />
+                          <box
+                            width="100%"
+                            flexGrow={1}
+                            flexShrink={1}
+                            flexDirection="column"
+                            backgroundColor={theme().surface}
+                            borderColor={theme().surface}
+                            customBorderChars={ROUNDED_BORDER}
+                            border={true}
+                          >
+                            <box width="100%" flexGrow={1} flexShrink={1} paddingLeft={1} paddingRight={1}>
+                              <RunPromptBody
+                                theme={theme}
+                                background={() => runTheme().background}
+                                placeholder={composer.placeholder}
+                                onSubmit={composer.onSubmit}
+                                onKeyDown={composer.onKeyDown}
+                                onContentChange={composer.onContentChange}
+                                bind={composer.bind}
+                              />
+                            </box>
+                            <box width="100%" flexShrink={0} height={1} />
+                            <box
+                              width="100%"
+                              flexShrink={0}
+                              height={1}
+                              flexDirection="row"
+                              gap={2}
+                              paddingLeft={1}
+                              paddingRight={1}
+                            >
+                              <box flexGrow={1} flexShrink={1} flexDirection="row" alignItems="center">
+                                <Show when={busy() && !exiting()}>
+                                  <box flexShrink={0}>
+                                    <spinner color={spin().color} frames={spin().frames} interval={40} />
+                                  </box>
+                                </Show>
+                                <Show when={!busy() || exiting()}>
+                                  <text fg={modeColor()} wrapMode="none" flexShrink={0}>
+                                    ●
+                                  </text>
+                                </Show>
+                                <text fg={statusColor()} wrapMode="none" truncate flexGrow={1} flexShrink={1}>
+                                  <span style={{ fg: modeColor(), bold: true }}> {modeLabel()}</span>
+                                  <Show when={busy() && !exiting()}>
+                                    <Show when={interruptLabel()}>
+                                      {(label) => (
+                                        <span style={{ fg: armed() ? statusColor() : theme().muted }}>
+                                          {label()}{" "}
+                                        </span>
+                                      )}
+                                    </Show>
+                                    {statusText()}
+                                  </Show>
+                                  <Show when={!busy() || exiting()}>
+                                    <Show when={statusDetail()}>
+                                      {(text) => <span> {text()}</span>}
+                                    </Show>
+                                  </Show>
+                                  <Show when={hasModelStatus()}>
+                                    <span style={{ fg: theme().muted }}> · </span>
+                                    {modelStatus()!.model}
+                                    <Show when={modelStatus()!.variant}>
+                                      {(variant) => <span style={{ fg: theme().warning, bold: true }}> {variant()}</span>}
+                                    </Show>
+                                  </Show>
+                                  <Show when={shell()}>
+                                    <span style={{ fg: theme().muted }}> · </span>
+                                    <span style={{ fg: theme().muted }}>{executionModeTitle()}</span>
+                                  </Show>
+                                  <Show when={hasActivityMeta()}>
+                                    <span style={{ fg: theme().muted }}> · {activityMeta()}</span>
+                                  </Show>
+                                </text>
+                              </box>
+                              <box flexShrink={0} flexDirection="row" gap={2}>
+                                <text fg={theme().muted} wrapMode="none">
+                                  📎
+                                </text>
+                                <text fg={theme().muted} wrapMode="none">
+                                  ⏎ Send
+                                </text>
+                              </box>
+                            </box>
+                          </box>
                         </Match>
                         <Match when={selectingSubagent()}>
                           <RunSubagentSelectBody
@@ -723,6 +746,12 @@ export function RunFooterView(props: RunFooterViewProps) {
                             onVariantCycle={() => {
                               props.onCycle()
                               closePanel()
+                            }}
+                            executionMode={props.executionMode()}
+                            onExecutionMode={openExecutionMode}
+                            onExecutionStatus={() => {
+                              closePanel()
+                              props.onExecutionStatus()
                             }}
                             onCommand={(name) => {
                               composer.submitText(`/${name}`)
@@ -777,6 +806,17 @@ export function RunFooterView(props: RunFooterViewProps) {
                             }}
                           />
                         </Match>
+                        <Match when={modeSelecting()}>
+                          <RunExecutionModeSelectBody
+                            theme={theme}
+                            current={props.executionMode()}
+                            onClose={closePanel}
+                            onSelect={(mode) => {
+                              props.onExecutionMode(mode)
+                              closePanel()
+                            }}
+                          />
+                        </Match>
                         <Match when={active().type === "permission"}>
                           <RunPermissionBody
                             request={permission()!.request}
@@ -802,130 +842,31 @@ export function RunFooterView(props: RunFooterViewProps) {
             </For>
 
             <Show when={!panel() && menu()}>
-              <RunFooterMenu
-                theme={theme}
-                items={composer.options}
-                selected={composer.selected}
-                offset={composer.offset}
-                rows={composer.rows}
-                limit={FOOTER_MENU_ROWS}
-                border={false}
-                paddingLeft={0}
-              />
-            </Show>
-
-            <Show when={!panel() && !menu()}>
               <box
                 width="100%"
-                height={1}
-                flexDirection="row"
-                gap={0}
                 flexShrink={0}
-                backgroundColor={statuslineBackground()}
+                height={composer.rows() + 1}
+                border={["left", "right", "bottom"]}
+                borderColor={theme().border}
+                customBorderChars={ROUNDED_BORDER}
               >
-                <box paddingLeft={1} paddingRight={1} backgroundColor={theme().statusAccent} flexShrink={0}>
-                  <text wrapMode="none" truncate>
-                    <span style={{ fg: modeColor(), bold: true }}>{modeLabel()}</span>
-                  </text>
-                </box>
-
-                <box
-                  flexDirection="row"
-                  gap={1}
-                  flexGrow={1}
-                  flexShrink={1}
-                  minWidth={12}
+                <RunFooterMenu
+                  theme={theme}
+                  items={composer.options}
+                  selected={composer.selected}
+                  offset={composer.offset}
+                  rows={composer.rows}
+                  limit={FOOTER_MENU_ROWS}
+                  border={true}
                   paddingLeft={1}
                   paddingRight={1}
-                  backgroundColor="transparent"
-                >
-                  <Show when={busy() && !exiting()}>
-                    <box flexShrink={0}>
-                      <spinner color={spin().color} frames={spin().frames} interval={40} />
-                    </box>
-                  </Show>
-
-                  <text fg={statusColor()} wrapMode="none" truncate flexGrow={1} flexShrink={1}>
-                    <Show when={busy() && !exiting()} fallback={statusText()}>
-                      <Show when={interruptLabel()}>
-                        {(label) => <span style={{ fg: armed() ? statusColor() : theme().muted }}>{label()} </span>}
-                      </Show>
-                      {statusText()}
-                    </Show>
-                  </text>
-                </box>
-
-                <Show when={activityMeta().length > 0}>
-                  <box paddingRight={1} backgroundColor="transparent" flexShrink={1}>
-                    <text fg={theme().muted} wrapMode="none" truncate>
-                      {activityMeta()}
-                    </text>
-                  </box>
-                </Show>
-
-                <Show when={responsive().statusline.showModel && modelStatus()}>
-                  {(info) => (
-                    <box paddingRight={1} backgroundColor="transparent" flexShrink={0}>
-                      <text fg={theme().text} wrapMode="none">
-                        {info().model}
-                        <Show when={info().provider}>
-                          {(provider) => <span style={{ fg: theme().muted }}> {provider()}</span>}
-                        </Show>
-                        <Show when={info().variant}>
-                          {(variant) => (
-                            <>
-                              <span style={{ fg: theme().warning, bold: true }}> {variant()}</span>
-                            </>
-                          )}
-                        </Show>
-                      </text>
-                    </box>
-                  )}
-                </Show>
-
-                <For each={contextHints()}>
-                  {(hint, index) => (
-                    <box paddingRight={1} backgroundColor="transparent" flexShrink={0} maxWidth={24}>
-                      <text fg={theme().text} wrapMode="none" truncate>
-                        <Show when={index() > 0 || ((hasActivityMeta() || hasModelStatus()) && index() === 0)}>
-                          {sectionSeparator()}
-                        </Show>
-                        <span style={{ fg: theme().text }}>{hint.key}</span>{" "}
-                        <span style={{ fg: theme().muted }}>{hint.label}</span>
-                      </text>
-                    </box>
-                  )}
-                </For>
-
-                <Show when={commandHint()}>
-                  {(hint) => (
-                    <box paddingRight={1} backgroundColor="transparent" flexShrink={0} maxWidth={18}>
-                      <text fg={theme().text} wrapMode="none" truncate>
-                        <Show when={hasActivityMeta() || hasModelStatus() || hasContextHints()}>
-                          {sectionSeparator()}
-                        </Show>
-                        <span style={{ fg: theme().text }}>{hint().key}</span>{" "}
-                        <span style={{ fg: theme().muted }}>{hint().label}</span>
-                      </text>
-                    </box>
-                  )}
-                </Show>
+                />
               </box>
             </Show>
           </box>
         }
       >
-        <box
-          width="100%"
-          flexGrow={1}
-          flexShrink={1}
-          border={["left"]}
-          borderColor={theme().highlight}
-          customBorderChars={{
-            ...EMPTY_BORDER,
-            vertical: "┃",
-          }}
-        >
+        <box width="100%" flexGrow={1} flexShrink={1}>
           <RunFooterSubagentBody
             active={inspecting}
             theme={runTheme}
