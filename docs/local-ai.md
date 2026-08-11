@@ -39,7 +39,9 @@ The user picks freely at any time — settings mode selector, `/mode
 <cloud|local|hybrid>`, or `/local`. A mode change is a provider-set change and
 goes through the same Context Manager handoff as a model switch, so context
 survives every mode change. Mode switching reuses the existing `switchModel`
-path; mode only decides which providers the router may return.
+path; mode only decides which providers the router may return. Selecting
+`hybrid` auto-enables `local.routing.auto` (phase routing) unless the user
+pinned the value explicitly.
 
 ## 3. Component diagram
 
@@ -99,38 +101,58 @@ path; mode only decides which providers the router may return.
 AirLLM is a CUDA-only Python library with no official OpenAI-compatible
 server, so AutoPilot ships a small repo-owned bridge:
 
-- Exposes `/v1/chat/completions`, `/v1/models`, `/v1/embeddings`, and `/health`.
+- Exposes `/v1/chat/completions`, `/v1/models`, `/v1/embeddings`, and `/health`
+  (`packages/local/src/airllm-bridge.ts` also decodes `/health` into a typed
+  `Health` payload and probes it with `healthInfo`).
 - Configured via `config.local.airllm`: model (HF id or local path),
   compression (`none`/`4bit`/`8bit`), context, python binary, GPU, CPU threads,
-  RAM/VRAM limits.
-- **Managed lifecycle** (`packages/local/src/airllm-bridge.ts`): detect
-  `uv`/python + CUDA GPU → spawn → health check → warm-up/preload →
-  serialize requests (AirLLM is single-inference) → idle unload (process
-  teardown) → timeout handling. An **external-endpoint override** allows any
-  already-running OpenAI-compatible endpoint.
+  RAM/VRAM limits. `AIRLLM_SERVER` overrides the managed script path.
+- **Managed lifecycle** (`AirLLMBridge.ensure` / `AirLLM.start`): the bridge
+  is spawned **only when the project explicitly opts in** — `airllm.managed:
+  true` with no external `endpoint` override. A background sync never surprises
+  the user with a Python subprocess; unconfigured or external endpoints are
+  probed but never spawned. `ensure` starts the process, polls `/health` until
+  ready (default 60s), and reports whether it started or was already running.
+  An **external-endpoint override** allows any already-running
+  OpenAI-compatible endpoint.
+- **Catalog registration** (`AirLLMBridge.syncCatalog`): bridge models are
+  upserted into the per-location `Catalog` as `native` local models pointing at
+  the `/v1` endpoint; models no longer served are removed on re-sync. AirLLM
+  is text-only and cannot call tools, so its models register
+  `capabilities: { tools: false, input: ["text"], output: ["text"] }` and the
+  provider loader marks them `toolcall: false`.
 - AutoPilot talks to it through the same `OpenAICompatibleChat` route.
 - **Usage**: planner / architecture / large-context reasoning. Not the default
   coder. Cannot run on CPU — it is code-complete with recorded/contract tests
   here and live-tested on GPU machines.
 
-## 5. Model Router (`packages/local/src/router.ts`)
+## 5. Model Router (`packages/autopilot/src/router/`)
 
-Sits behind the existing resolver; `SessionRunnerModel.locationLayer` consults
-it. When Local Mode is off it returns the session's selected model — zero
-behavior change.
+Implemented as `ExecutionRouter` (`router.ts`) with the auto phase detector in
+`phase.ts`; it sits behind the existing resolver. When Local Mode is off it
+returns the session's selected model — zero behavior change.
 
 - **Roles**: planner (default AirLLM), coder (Ollama code model), reviewer
   (Ollama, optional review pass), debugger (coder model).
-- **Auto phase detection** (recommended, fully automatic): lightweight intent
-  signals + whether an implementation plan exists in the context bundle.
-  Contained in the router service; `routing.auto` gates it.
-- **Hybrid-ready**: `routing.hybrid` is a config value, not new code.
+- **Auto phase detection** (recommended, fully automatic): `RouterPhase.
+  detectPhase` runs a pure, deterministic regex over the user's plain-text
+  prompt — planning/design/architecture/breakdown language selects the
+  `planner` phase, everything else is `coder`. Gated by `local.routing.auto`
+  (default `false`). `roleModel(phase)` then resolves the phase's configured
+  role preference (e.g. `local.execution.planner.preferred`); a planner turn
+  that is unavailable in **hybrid** mode falls back to the coder role, and an
+  exhausted role list is a typed error, never an invented fallback.
+- **Session integration**: `SessionPrompt.autoTurnModel` selects the
+  phase-matched role model for the turn when `routing.auto` is on (local or
+  hybrid modes only); otherwise the legacy model resolution is unchanged.
+- **Hybrid-ready**: `/mode hybrid` auto-enables `routing.auto` unless the user
+  pinned it explicitly; `routing.hybrid` is a config value, not new code.
 
 ```
-user prompt ──► ModelRouter.resolve(session, intent)
-                 ├─ planner phase  → AirLLM (implementation plan → persisted to Context Manager)
-                 ├─ coder phase    → Ollama code model
-                 └─ reviewer phase → Ollama/cloud reviewer
+user prompt ──► RouterPhase.detectPhase(text) ──► ExecutionRouter.roleModel(phase)
+  planner phase → AirLLM (implementation plan → persisted to Context Manager)
+  coder phase   → Ollama code model
+  reviewer phase→ Ollama/cloud reviewer
 ```
 
 ## 6. Offline fallback — flaky-network-safe
@@ -170,7 +192,7 @@ dependency) with optional semantic compression via Ollama embed. On outage it
 degrades to the existing TS context assembly with no session interruption.
 See [`context-manager.md`](./context-manager.md).
 
-## 8. Configuration (`config.local`, schema in `packages/local/src/schema.ts`)
+## 8. Configuration (`config.local`, schema in `packages/core/src/v1/config/local.ts`)
 
 ```ts
 mode: "cloud" | "local" | "hybrid"            // default "cloud"
@@ -182,6 +204,22 @@ routing: { auto, hybrid, fallback: { enabled, graceMs, minFailures, windowMs, on
 limits:  { maxContextTokens, maxOutputTokens }
 contextManager: { enabled, endpoint, autoStart, maxContextTokens, snapshotInterval, trace }
 ```
+
+`local.execution.<role>.preferred` holds model refs for auto phase routing
+(e.g. `["ollama/qwen2.5-coder:14b"]`), taking precedence over the legacy
+`roles` map.
+
+### Tool capability gating
+
+Tool support is a **per-model capability**, and text-only local models never
+see tools so they cannot emit hallucinated tool calls:
+
+- `capabilities.toolcall` is set by each provider loader (Ollama: `true`,
+  AirLLM: `false`).
+- `provider.<id>.models.<id>.tool_call` (`packages/core/src/v1/config/provider.ts`)
+  overrides it per model and wins over daemon discovery.
+- `SessionTools.resolve` returns no tools when `model.capabilities.toolcall` is
+  false, so a local planner model is a text-only participant by construction.
 
 The schema is standalone for M0 and is merged into the global config
 (`ConfigV1`) in a later phase via the existing `config.updateGlobal` path.
@@ -234,6 +272,12 @@ Each milestone ends with `bun typecheck` (all packages), `oxlint`, Python
 | M7 | Offline fallback (proactive + mid-turn retry) | flaky-network sims (dead/erratic endpoints); no false fallback |
 | M8 | UI/settings + persistence | mode/roles persist across restart |
 | M9 | Benchmarks vs targets, offline sims, provider-switch + long-session tests, no-mock audit, docs | acceptance criteria below |
+
+**Implemented** (see §4–§5): M2 (Ollama daemon discovery → catalog, including
+the tool-capability flags), M3 (managed AirLLM bridge with opt-in spawning,
+`/health`, and catalog sync), and M6 (router auto phase detection + hybrid
+planner→coder fallback + `routing.auto` gating). M1's native local-model
+resolver branch and per-model `tool_call` overrides are also in place.
 
 ## 13. Acceptance criteria
 

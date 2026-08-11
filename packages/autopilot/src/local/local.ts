@@ -51,6 +51,23 @@ export const sync = Effect.fn("Local.sync")(function* (ref: Location.Ref) {
   yield* OllamaDaemon.ensure({ endpoint: ollama.endpoint, autoStart: ollama.autoStart }).pipe(Effect.ignore)
   const catalog = yield* Catalog.Service
   yield* OllamaDaemon.syncCatalog(catalog, { endpoint: ollama.endpoint }).pipe(Effect.ignore)
+  const airllm = { ...(ConfigLocal.defaults.airllm ?? {}), ...(local.airllm ?? {}) }
+  // The managed bridge is spawned only when the project explicitly opts in
+  // (`airllm.managed: true` without an external endpoint override). External
+  // endpoints and unconfigured defaults are probed but never spawned here, so
+  // a background sync can never surprise the user with a Python subprocess.
+  const managed = info.local?.airllm?.managed === true && !info.local?.airllm?.endpoint
+  yield* AirLLMBridge.ensure({
+    endpoint: airllm.endpoint,
+    autoStart: managed,
+    model: airllm.model,
+    compression: airllm.compression,
+    context: airllm.context,
+    python: airllm.pythonBin,
+    gpu: airllm.gpu,
+    cpuThreads: airllm.cpuThreads,
+  }).pipe(Effect.ignore)
+  yield* AirLLMBridge.syncCatalog(catalog, { endpoint: airllm.endpoint }).pipe(Effect.ignore)
 })
 
 export interface EngineHealth {
@@ -264,7 +281,14 @@ const layer = Layer.effect(
         ),
       setMode: (mode) =>
         Effect.gen(function* () {
-          yield* write({ mode }).pipe(Effect.provideService(FSUtil.Service, fs))
+          const info = yield* config.get()
+          // Hybrid mode enables auto phase routing (planning → AirLLM, coding →
+          // cloud) unless the user pinned `routing.auto` explicitly.
+          const patch: ConfigLocal.Info =
+            mode === "hybrid" && info.local?.routing?.auto === undefined
+              ? { mode, routing: { auto: true } }
+              : { mode }
+          yield* write(patch).pipe(Effect.provideService(FSUtil.Service, fs))
           yield* config.invalidate()
           const directory = yield* InstanceState.directory
           if (mode === "local" || mode === "hybrid") {

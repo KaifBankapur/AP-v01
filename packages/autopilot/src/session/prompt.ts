@@ -30,6 +30,7 @@ import { Config } from "@/config/config"
 import { ConfigMarkdown } from "@/config/markdown"
 import { ConfigLocal } from "@autopilot-ai/core/v1/config/local"
 import { ExecutionRouter } from "@/router/router"
+import { RouterPhase } from "@/router/phase"
 import { SessionSummary } from "./summary"
 import { NamedError } from "@autopilot-ai/core/util/error"
 import { SessionProcessor } from "./processor"
@@ -100,6 +101,10 @@ function isOrphanedInterruptedTool(part: SessionV1.ToolPart) {
   // They are not pending work and must not trigger an assistant-prefill request.
   return part.state.status === "error" && part.state.metadata?.interrupted === true
 }
+
+/** The user's plain-text request from a PromptInput, for intent detection. */
+const promptText = (input: PromptInput): string =>
+  input.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n")
 
 export interface Interface {
   readonly cancel: (sessionID: SessionID) => Effect.Effect<void>
@@ -662,6 +667,42 @@ const layer = Layer.effect(
       return yield* provider.defaultModel().pipe(Effect.orDie)
     })
 
+    /**
+     * Hybrid/local auto phase routing (`local.routing.auto`). Returns the
+     * phase-matched role model for this turn, or `None` when auto routing is
+     * off (cloud mode, or auto disabled) so the legacy path stays unchanged.
+     * Planner turns that are unavailable in hybrid mode fall back to the coder
+     * role; a genuinely exhausted role list is an honest typed error, never an
+     * invented fallback.
+     */
+    const autoTurnModel = Effect.fn("SessionPrompt.autoTurnModel")(function* (input: PromptInput) {
+      const info = yield* config.get()
+      const local = { ...ConfigLocal.defaults, ...(info.local ?? {}) }
+      const mode = local.mode
+      if ((mode !== "local" && mode !== "hybrid") || local.routing?.auto !== true) return Option.none()
+
+      const phase = RouterPhase.detectPhase(promptText(input))
+      const decision = yield* router.roleModel(phase)
+      if (decision.tag === "selected") {
+        return Option.some({
+          providerID: ProviderV2.ID.make(decision.providerID),
+          modelID: ModelV2.ID.make(decision.modelID),
+        })
+      }
+      if (phase === "planner" && mode === "hybrid") {
+        const coder = yield* router.roleModel("coder")
+        if (coder.tag === "selected") {
+          return Option.some({
+            providerID: ProviderV2.ID.make(coder.providerID),
+            modelID: ModelV2.ID.make(coder.modelID),
+          })
+        }
+      }
+      const error = new NamedError.Unknown({ message: decision.reason })
+      yield* events.publish(Session.Event.Error, { sessionID: input.sessionID, error: error.toObject() })
+      return yield* Effect.die(error)
+    })
+
     const createUserMessage = Effect.fn("SessionPrompt.createUserMessage")(function* (input: PromptInput) {
       const agentName = input.agent
       const ag = agentName ? yield* agents.get(agentName) : yield* agents.defaultInfo()
@@ -673,7 +714,10 @@ const layer = Layer.effect(
         throw error
       }
 
-      const model = input.model ?? ag.model ?? (yield* currentModel(input.sessionID))
+      const auto = yield* autoTurnModel(input)
+      const model =
+        input.model ??
+        (Option.isSome(auto) ? auto.value : ag.model ?? (yield* currentModel(input.sessionID)))
       const same = ag.model && model.providerID === ag.model.providerID && model.modelID === ag.model.modelID
       const full =
         !input.variant && ag.variant && same

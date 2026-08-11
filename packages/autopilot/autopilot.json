@@ -1,6 +1,47 @@
 {
   "$schema": "https://autopilot.ai/config.json",
   "local": {
-    "mode": "local"
+    "mode": "local",
+    "enabled": true,
+    "ollama": {
+      "endpoint": "http://127.0.0.1:11434",
+      "autoStart": true,
+      "keepAliveSeconds": 300
+    },
+    "airllm": {
+      "managed": false
+    },
+    "execution": {
+      "planner": {
+        "preferred": ["ollama/qwen2.5-coder:14b"]
+      },
+      "coder": {
+        "preferred": ["ollama/qwen2.5-coder:14b"]
+      },
+      "reviewer": {
+        "preferred": ["ollama/qwen2.5-coder:14b"]
+      }
+    }
+  },
+  "provider": {
+    "ollama": {
+      "models": {
+        "qwen2.5-coder:1.5b": {
+          "tool_call": false
+        },
+        "qwen2.5-coder:7b": {
+          "tool_call": false
+        },
+        "qwen2.5-coder:14b": {
+          "tool_call": false
+        },
+        "llama3:latest": {
+          "tool_call": false
+        },
+        "llama3.2:3b": {
+          "tool_call": false
+        }
+      }
+    }
   }
 }

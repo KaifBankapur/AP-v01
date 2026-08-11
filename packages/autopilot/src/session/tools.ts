@@ -47,6 +47,9 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
   messages: SessionV1.WithParts[]
   promptOps: TaskPromptOps
 }) {
+  // A text-only model (e.g. a local planning model) never sees tools, so it
+  // cannot emit hallucinated tool calls. Tool support is a per-model capability.
+  if (!input.model.capabilities.toolcall) return {}
   const tools: Record<string, AITool> = {}
   const run = yield* EffectBridge.make()
   const plugin = yield* Plugin.Service

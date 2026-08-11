@@ -1039,7 +1039,7 @@ function custom(dep: CustomDep): Record<string, CustomLoader> {
                   temperature: true,
                   reasoning: false,
                   attachment: false,
-                  toolcall: true,
+                  toolcall: false,
                   input: { text: true, audio: false, image: false, video: false, pdf: false },
                   output: { text: true, audio: false, image: false, video: false, pdf: false },
                   interleaved: false,
