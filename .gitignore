@@ -39,3 +39,4 @@ UPCOMING_CHANGELOG.md
 logs/
 *.bun-build
 tsconfig.tsbuildinfo
+packages/autopilot/bin/.autopilot
