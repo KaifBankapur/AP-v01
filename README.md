@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://autopilot.ai">
+  <a href="https://github.com/KaifBankapur/AP-v01">
     <picture>
       <source srcset="packages/console/app/src/asset/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
       <source srcset="packages/console/app/src/asset/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://autopilot.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
   <a href="https://www.npmjs.com/package/autopilot-ai"><img alt="npm" src="https://img.shields.io/npm/v/autopilot-ai?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/autopilot/actions/workflows/publish.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/autopilot/publish.yml?style=flat-square&branch=dev" /></a>
+  <a href="https://github.com/KaifBankapur/AP-v01/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/KaifBankapur/AP-v01?style=flat-square" /></a>
 </p>
 
 <p align="center">
@@ -69,7 +69,7 @@ brew install autopilot              # macOS and Linux (official brew formula, up
 sudo pacman -S autopilot            # Arch Linux (Stable)
 paru -S autopilot-bin               # Arch Linux (Latest from AUR)
 mise use -g autopilot               # Any OS
-nix run nixpkgs#autopilot           # or github:anomalyco/autopilot for latest dev branch
+nix run nixpkgs#autopilot           # or github:KaifBankapur/AP-v01 for the latest dev branch
 ```
 
 > [!TIP]
@@ -77,7 +77,7 @@ nix run nixpkgs#autopilot           # or github:anomalyco/autopilot for latest d
 
 ### Desktop App (BETA)
 
-Autopilot is also available as a desktop application. Download directly from the [releases page](https://github.com/anomalyco/autopilot/releases) or [autopilot.ai/download](https://autopilot.ai/download).
+Autopilot is also available as a desktop application. Download directly from the [releases page](https://github.com/KaifBankapur/AP-v01/releases) or [autopilot.ai/download](https://autopilot.ai/download).
 
 | Platform              | Download                            |
 | --------------------- | ----------------------------------- |
