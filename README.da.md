@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### Terminalgrænseflade
+
+Autopilots primære grænseflade er terminalgrænsefladen (TUI), som startes ved at køre `autopilot` uden argumenter.
+
+- **Sessions-sidepanel** — start nye chats, skift mellem sessioner, omdøb, fastgør eller slet
+- **Opgavestrøm** — følg chatbeskeder og agenttrin (bash-kommandoer, filredigeringer, diffs) i realtid
+- **Promptkomponist** — skriv prompts med slash-kommandoer og @-omtaler
+- **Agenter** — skift mellem `build`, `plan`, `ask`, `debug` og `multitask`-agenter med `Tab`-tasten
+- **Udførelsestilstande** — kør `/modes` for at skifte mellem **Standard**, **Build** og **Plan**
+- **Tastaturgenveje** — `Ctrl+X` er ledertasten; tryk på den efterfulgt af en genvej som `n` (ny session), `l` (sessionliste) eller `t` (temaer); `Ctrl+P` viser alle kommandoer
 
 ### Installation
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agents
 
-Autopilot har to indbyggede agents, som du kan skifte mellem med `Tab`-tasten.
+Autopilot har fem indbyggede agents, som du kan skifte mellem med `Tab`-tasten.
 
 - **build** - Standard, agent med fuld adgang til udviklingsarbejde
 - **plan** - Skrivebeskyttet agent til analyse og kodeudforskning
   - Afviser filredigering som standard
   - Spørger om tilladelse før bash-kommandoer
   - Ideel til at udforske ukendte kodebaser eller planlægge ændringer
+- **ask** - Besvarer spørgsmål om kodebasen og softwarekoncepter. Redigerer aldrig filer og kører aldrig kommandoer, der ændrer tilstanden.
+- **debug** - Diagnosticerer fejl ved at læse kode og køre builds og tests. Redigerer aldrig filer; overdrager en konkret rettelsesplan til **build**.
+- **multitask** - Orkestrerer store anmodninger ved at opdele dem i uafhængige arbejdsstrømme, udføre dem parallelt og integrere resultaterne.
 
 Derudover findes der en **general**-subagent til komplekse søgninger og flertrinsopgaver.
 Den bruges internt og kan kaldes via `@general` i beskeder.

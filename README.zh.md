@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### 终端界面 (TUI)
+
+Autopilot 的主要界面是终端界面 (TUI)，直接运行 `autopilot`（不带参数）即可启动。
+
+- **会话侧边栏** — 开启新的聊天、切换会话、重命名、置顶或删除会话
+- **任务流** — 实时跟踪聊天消息和智能体步骤（bash 命令、文件编辑、diff）
+- **提示输入框** — 使用斜杠命令和 @提及 输入提示
+- **Agents** — 用 `Tab` 键在 `build`、`plan`、`ask`、`debug` 和 `multitask` 智能体之间切换
+- **执行模式** — 运行 `/modes` 在 **Standard**、**Build** 和 **Plan** 之间切换
+- **键盘快捷键** — `Ctrl+X` 是引导键；按下后接一个快捷键，如 `n`（新建会话）、`l`（会话列表）或 `t`（主题）；`Ctrl+P` 列出所有命令
 
 ### 安装
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agents
 
-Autopilot 内置两种 Agent，可用 `Tab` 键快速切换：
+Autopilot 内置五种 Agent，可用 `Tab` 键快速切换：
 
 - **build** - 默认模式，具备完整权限，适合开发工作
 - **plan** - 只读模式，适合代码分析与探索
   - 默认拒绝修改文件
   - 运行 bash 命令前会询问
   - 便于探索未知代码库或规划改动
+- **ask** - 回答关于代码库和软件概念的问题。从不修改文件，也不执行会改变状态的命令。
+- **debug** - 通过阅读代码并运行构建和测试来诊断失败。从不修改文件；将具体的修复方案交给 **build**。
+- **multitask** - 将大型请求分解为独立的工作流，并行执行，并整合结果。
 
 另外还包含一个 **general** 子 Agent，用于复杂搜索和多步任务，内部使用，也可在消息中输入 `@general` 调用。
 

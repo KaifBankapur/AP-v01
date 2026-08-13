@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### Interface de terminal
+
+L'interface principale d'Autopilot est l'interface de terminal (TUI), lancée en exécutant `autopilot` sans argument.
+
+- **Barre latérale de sessions** — démarrez de nouvelles conversations, changez de session, renommez, épinglez ou supprimez
+- **Flux de tâches** — suivez les messages du chat et les étapes de l'agent (commandes bash, modifications de fichiers, diffs) en temps réel
+- **Composeur de prompt** — écrivez des prompts avec des commandes slash et des @mentions
+- **Agents** — passez de `build` à `plan`, `ask`, `debug` ou `multitask` avec la touche `Tab`
+- **Modes d'exécution** — exécutez `/modes` pour passer entre **Standard**, **Build** et **Plan**
+- **Raccourcis clavier** — `Ctrl+X` est la touche leader ; appuyez dessus puis sur un raccourci comme `n` (nouvelle session), `l` (liste des sessions) ou `t` (thèmes) ; `Ctrl+P` liste toutes les commandes
 
 ### Installation
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agents
 
-Autopilot inclut deux agents intégrés que vous pouvez basculer avec la touche `Tab`.
+Autopilot inclut cinq agents intégrés que vous pouvez basculer avec la touche `Tab`.
 
 - **build** - Par défaut, agent avec accès complet pour le travail de développement
 - **plan** - Agent en lecture seule pour l'analyse et l'exploration du code
   - Refuse les modifications de fichiers par défaut
   - Demande l'autorisation avant d'exécuter des commandes bash
   - Idéal pour explorer une base de code inconnue ou planifier des changements
+- **ask** - Répond aux questions sur la base de code et les concepts logiciels. Ne modifie jamais les fichiers et n'exécute jamais de commandes qui changent l'état.
+- **debug** - Diagnostique les échecs en lisant le code et en exécutant les builds et les tests. Ne modifie jamais les fichiers ; transmet un plan de correction concret à **build**.
+- **multitask** - Orchestre les grandes demandes en les décomposant en flux de travail indépendants, en les exécutant en parallèle et en intégrant les résultats.
 
 Un sous-agent **general** est aussi inclus pour les recherches complexes et les tâches en plusieurs étapes.
 Il est utilisé en interne et peut être invoqué via `@general` dans les messages.

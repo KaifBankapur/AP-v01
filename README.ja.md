@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### ターミナル UI
+
+Autopilot の主要インターフェースはターミナル UI（TUI）で、引数なしで `autopilot` を実行すると起動します。
+
+- **セッションサイドバー** — 新しいチャットを開始、セッションを切り替え、名前の変更、ピン留め、削除ができます
+- **タスクストリーム** — チャットメッセージとエージェントのステップ（bash コマンド、ファイル編集、diff）をリアルタイムで追跡
+- **プロンプトコンポーザー** — スラッシュコマンドと @メンションでプロンプトを入力
+- **エージェント** — `Tab` キーで `build`、`plan`、`ask`、`debug`、`multitask` エージェントを切り替え
+- **実行モード** — `/modes` を実行して **Standard**、**Build**、**Plan** を切り替え
+- **キーバインド** — `Ctrl+X` がリーダーキーです。続けて `n`（新規セッション）、`l`（セッション一覧）、`t`（テーマ）などのショートカットを押します。`Ctrl+P` で全コマンドを一覧表示
 
 ### インストール
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agents
 
-Autopilot には組み込みの Agent が2つあり、`Tab` キーで切り替えられます。
+Autopilot には組み込みの Agent が5つあり、`Tab` キーで切り替えられます。
 
 - **build** - デフォルト。開発向けのフルアクセス Agent
 - **plan** - 分析とコード探索向けの読み取り専用 Agent
   - デフォルトでファイル編集を拒否
   - bash コマンド実行前に確認
   - 未知のコードベース探索や変更計画に最適
+- **ask** - コードベースやソフトウェアの概念についての質問に答えます。ファイルを編集せず、状態を変更するコマンドも実行しません。
+- **debug** - コードを読み、ビルドとテストを実行して障害を診断します。ファイルは編集せず、具体的な修正計画を **build** に渡します。
+- **multitask** - 大きなリクエストを独立したワークストリームに分解し、並列実行して結果を統合します。
 
 また、複雑な検索やマルチステップのタスク向けに **general** サブ Agent も含まれています。
 内部的に使用されており、メッセージで `@general` と入力して呼び出せます。

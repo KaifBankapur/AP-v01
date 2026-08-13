@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### 터미널 UI
+
+Autopilot의 기본 인터페이스는 터미널 UI(TUI)이며, 인수 없이 `autopilot`을 실행하면 시작됩니다.
+
+- **세션 사이드바** — 새 대화 시작, 세션 전환, 이름 변경, 고정 또는 삭제
+- **작업 스트림** — 채팅 메시지와 에이전트 단계(bash 명령, 파일 편집, diff)를 실시간으로 확인
+- **프롬프트 입력** — 슬래시 명령과 @멘션으로 프롬프트 작성
+- **에이전트** — `Tab` 키로 `build`, `plan`, `ask`, `debug`, `multitask` 에이전트 전환
+- **실행 모드** — `/modes`를 실행하여 **Standard**, **Build**, **Plan** 모드 전환
+- **키바인드** — `Ctrl+X`가 리더 키이며, `n`(새 세션), `l`(세션 목록), `t`(테마) 같은 단축키를 이어서 누릅니다. `Ctrl+P`는 모든 명령을 표시합니다
 
 ### 설치
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agents
 
-Autopilot 에는 내장 에이전트 2개가 있으며 `Tab` 키로 전환할 수 있습니다.
+Autopilot 에는 내장 에이전트 5개가 있으며 `Tab` 키로 전환할 수 있습니다.
 
 - **build** - 기본값, 개발 작업을 위한 전체 권한 에이전트
 - **plan** - 분석 및 코드 탐색을 위한 읽기 전용 에이전트
   - 기본적으로 파일 편집을 거부
   - bash 명령 실행 전에 권한을 요청
   - 낯선 코드베이스를 탐색하거나 변경을 계획할 때 적합
+- **ask** - 코드베이스와 소프트웨어 개념에 대한 질문에 답합니다. 파일을 편집하지 않으며 상태를 변경하는 명령도 실행하지 않습니다.
+- **debug** - 코드를 읽고 빌드와 테스트를 실행하여 실패를 진단합니다. 파일을 편집하지 않으며 구체적인 수정 계획을 **build** 에 전달합니다.
+- **multitask** - 큰 요청을 독립적인 작업 스트림으로 분해하여 병렬로 실행하고 결과를 통합합니다.
 
 또한 복잡한 검색과 여러 단계 작업을 위한 **general** 서브 에이전트가 포함되어 있습니다.
 내부적으로 사용되며, 메시지에서 `@general` 로 호출할 수 있습니다.

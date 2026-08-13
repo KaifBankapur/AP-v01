@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### Giao diện terminal
+
+Giao diện chính của Autopilot là giao diện terminal (TUI), được khởi chạy bằng cách chạy `autopilot` không có đối số.
+
+- **Thanh bên phiên** — bắt đầu cuộc trò chuyện mới, chuyển đổi giữa các phiên, đổi tên, ghim hoặc xóa
+- **Luồng tác vụ** — theo dõi tin nhắn trò chuyện và các bước của agent (lệnh bash, chỉnh sửa tệp, diff) theo thời gian thực
+- **Trình soạn prompt** — viết prompt với lệnh gạch chéo và @đề cập
+- **Agent** — chuyển đổi giữa các agent `build`, `plan`, `ask`, `debug` và `multitask` bằng phím `Tab`
+- **Chế độ thực thi** — chạy `/modes` để chuyển giữa **Standard**, **Build** và **Plan**
+- **Phím tắt** — `Ctrl+X` là phím lãnh đạo; nhấn nó rồi theo sau là phím tắt như `n` (phiên mới), `l` (danh sách phiên) hoặc `t` (chủ đề); `Ctrl+P` liệt kê tất cả lệnh
 
 ### Cài đặt
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agents (Đại diện)
 
-Autopilot bao gồm hai agent được tích hợp sẵn mà bạn có thể chuyển đổi bằng phím `Tab`.
+Autopilot bao gồm năm agent được tích hợp sẵn mà bạn có thể chuyển đổi bằng phím `Tab`.
 
 - **build** - Agent mặc định, có toàn quyền truy cập cho công việc lập trình
 - **plan** - Agent chỉ đọc dùng để phân tích và khám phá mã nguồn
   - Mặc định từ chối việc chỉnh sửa tệp
   - Hỏi quyền trước khi chạy các lệnh bash
   - Lý tưởng để khám phá các codebase lạ hoặc lên kế hoạch thay đổi
+- **ask** - Trả lời các câu hỏi về mã nguồn và các khái niệm phần mềm. Không bao giờ chỉnh sửa tệp và không bao giờ chạy các lệnh thay đổi trạng thái.
+- **debug** - Chẩn đoán lỗi bằng cách đọc mã và chạy build cùng test. Không bao giờ chỉnh sửa tệp; đưa kế hoạch sửa lỗi cụ thể cho **build**.
+- **multitask** - Điều phối các yêu cầu lớn bằng cách chia chúng thành các luồng công việc độc lập, chạy song song và tích hợp kết quả.
 
 Ngoài ra còn có một subagent **general** dùng cho các tìm kiếm phức tạp và tác vụ nhiều bước.
 Agent này được sử dụng nội bộ và có thể gọi bằng cách dùng `@general` trong tin nhắn.

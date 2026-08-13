@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### Terminalni interfejs
+
+Autopilotov primarni interfejs je terminalni interfejs (TUI), koji se pokreće izvršavanjem `autopilot` bez argumenata.
+
+- **Bočna traka sesija** — započnite nove razgovore, prelazite između sesija, preimenujte, pinajte ili brišite
+- **Tok zadataka** — pratite poruke četova i korake agenta (bash komande, izmjene datoteka, diff) u stvarnom vremenu
+- **Kompozitor prompta** — pišite promptove sa slash komandama i @spominjanjima
+- **Agenti** — prelazite između `build`, `plan`, `ask`, `debug` i `multitask` agenata tipkom `Tab`
+- **Režimi izvršavanja** — pokrenite `/modes` za prelazak između **Standard**, **Build** i **Plan**
+- **Prečice na tipkovnici** — `Ctrl+X` je vodeća tipka; pritisnite je pa prečicu poput `n` (nova sesija), `l` (lista sesija) ili `t` (teme); `Ctrl+P` prikazuje sve komande
 
 ### Instalacija
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agenti
 
-Autopilot uključuje dva ugrađena agenta između kojih možeš prebacivati tasterom `Tab`.
+Autopilot uključuje pet ugrađenih agenata između kojih možeš prebacivati tasterom `Tab`.
 
 - **build** - Podrazumijevani agent sa punim pristupom za razvoj
 - **plan** - Agent samo za čitanje za analizu i istraživanje koda
   - Podrazumijevano zabranjuje izmjene datoteka
   - Traži dozvolu prije pokretanja bash komandi
   - Idealan za istraživanje nepoznatih codebase-ova ili planiranje izmjena
+- **ask** - Odgovara na pitanja o codebase-u i softverskim konceptima. Nikada ne uređuje datoteke i ne izvršava komande koje mijenjaju stanje.
+- **debug** - Dijagnosticira greške čitajući kod i pokrećući build-ove i testove. Nikada ne uređuje datoteke; predaje konkretan plan popravke agentu **build**.
+- **multitask** - Orkestrira velike zahtjeve razlažući ih na nezavisne tokove posla, izvršavajući ih paralelno i integrirajući rezultate.
 
 Uključen je i **general** pod-agent za složene pretrage i višekoračne zadatke.
 Koristi se interno i može se pozvati pomoću `@general` u porukama.

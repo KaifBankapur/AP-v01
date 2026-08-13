@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### Interfaccia terminale
+
+L'interfaccia principale di Autopilot è l'interfaccia a terminale (TUI), avviata eseguendo `autopilot` senza argomenti.
+
+- **Barra laterale delle sessioni** — avvia nuove chat, passa da una sessione all'altra, rinomina, fissa o elimina
+- **Flusso di attività** — segui messaggi di chat e passi dell'agente (comandi bash, modifiche ai file, diff) in tempo reale
+- **Compositore di prompt** — scrivi prompt con comandi slash e @menzioni
+- **Agenti** — passa tra gli agenti `build`, `plan`, `ask`, `debug` e `multitask` con il tasto `Tab`
+- **Modalità di esecuzione** — esegui `/modes` per passare tra **Standard**, **Build** e **Plan**
+- **Tasti rapidi** — `Ctrl+X` è il tasto leader; premilo seguito da un tasto come `n` (nuova sessione), `l` (elenco sessioni) o `t` (temi); `Ctrl+P` elenca tutti i comandi
 
 ### Installazione
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agenti
 
-Autopilot include due agenti integrati tra cui puoi passare usando il tasto `Tab`.
+Autopilot include cinque agenti integrati tra cui puoi passare usando il tasto `Tab`.
 
 - **build** – Predefinito, agente con accesso completo per il lavoro di sviluppo
 - **plan** – Agente in sola lettura per analisi ed esplorazione del codice
   - Nega le modifiche ai file per impostazione predefinita
   - Chiede il permesso prima di eseguire comandi bash
   - Ideale per esplorare codebase sconosciute o pianificare modifiche
+- **ask** – Risponde a domande sulla base di codice e sui concetti software. Non modifica mai i file e non esegue mai comandi che cambiano lo stato.
+- **debug** – Diagnostica i guasti leggendo il codice ed eseguendo build e test. Non modifica mai i file; consegna un piano di correzione concreto a **build**.
+- **multitask** – Orchestra richieste di grandi dimensioni scomponendole in flussi di lavoro indipendenti, eseguendoli in parallelo e integrando i risultati.
 
 È inoltre incluso un sotto-agente **general** per ricerche complesse e attività multi-step.
 Viene utilizzato internamente e può essere invocato usando `@general` nei messaggi.

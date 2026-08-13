@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### Interfejs terminalowy
+
+Podstawowym interfejsem Autopilota jest interfejs terminalowy (TUI), uruchamiany przez wykonanie `autopilot` bez argumentów.
+
+- **Pasek boczny sesji** — rozpoczynaj nowe czaty, przełączaj sesje, zmieniaj ich nazwy, przypinaj lub usuwaj
+- **Strumień zadań** — obserwuj wiadomości czatu i kroki agenta (polecenia bash, edycje plików, diff) w czasie rzeczywistym
+- **Kompozytor promptów** — pisz prompty z poleceniami ukośnikowymi i @wzmiankami
+- **Agenci** — przełączaj agentów `build`, `plan`, `ask`, `debug` i `multitask` klawiszem `Tab`
+- **Tryby wykonywania** — uruchom `/modes`, aby przełączać się między **Standard**, **Build** i **Plan**
+- **Skróty klawiszowe** — `Ctrl+X` to klawisz lidera; naciśnij go, a następnie skrót taki jak `n` (nowa sesja), `l` (lista sesji) lub `t` (motywy); `Ctrl+P` wyświetla wszystkie polecenia
 
 ### Instalacja
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agents
 
-Autopilot zawiera dwóch wbudowanych agentów, między którymi możesz przełączać się klawiszem `Tab`.
+Autopilot zawiera pięciu wbudowanych agentów, między którymi możesz przełączać się klawiszem `Tab`.
 
 - **build** - Domyślny agent z pełnym dostępem do pracy developerskiej
 - **plan** - Agent tylko do odczytu do analizy i eksploracji kodu
   - Domyślnie odmawia edycji plików
   - Pyta o zgodę przed uruchomieniem komend bash
   - Idealny do poznawania nieznanych baz kodu lub planowania zmian
+- **ask** - Odpowiada na pytania dotyczące bazy kodu i koncepcji oprogramowania. Nigdy nie edytuje plików i nie uruchamia komend zmieniających stan.
+- **debug** - Diagnozuje awarie, czytając kod oraz uruchamiając buildy i testy. Nigdy nie edytuje plików; przekazuje konkretny plan naprawy do **build**.
+- **multitask** - Orkiestruje duże żądania, dzieląc je na niezależne strumienie pracy, wykonując je równolegle i integrując wyniki.
 
 Dodatkowo jest subagent **general** do złożonych wyszukiwań i wieloetapowych zadań.
 Jest używany wewnętrznie i można go wywołać w wiadomościach przez `@general`.

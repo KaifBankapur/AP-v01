@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### Interfaz de terminal
+
+La interfaz principal de Autopilot es la interfaz de terminal (TUI), que se inicia ejecutando `autopilot` sin argumentos.
+
+- **Barra lateral de sesiones** — inicia nuevos chats, cambia entre sesiones, renombra, fija o elimina
+- **Flujo de tareas** — sigue los mensajes del chat y los pasos del agente (comandos bash, ediciones de archivos, diffs) en tiempo real
+- **Compositor de mensajes** — escribe mensajes con comandos de barra y @menciones
+- **Agents** — cambia entre los agentes `build`, `plan`, `ask`, `debug` y `multitask` con la tecla `Tab`
+- **Modos de ejecución** — ejecuta `/modes` para cambiar entre **Standard**, **Build** y **Plan**
+- **Atajos de teclado** — `Ctrl+X` es la tecla líder; púlsala seguida de un atajo como `n` (nueva sesión), `l` (lista de sesiones) o `t` (temas); `Ctrl+P` muestra todos los comandos
 
 ### Instalación
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agentes
 
-Autopilot incluye dos agentes integrados que puedes alternar con la tecla `Tab`.
+Autopilot incluye cinco agentes integrados que puedes alternar con la tecla `Tab`.
 
 - **build** - Por defecto, agente con acceso completo para tareas de desarrollo
 - **plan** - Agente de solo lectura para análisis y exploración de código
   - Deniega ediciones de archivos por defecto
   - Pide permiso antes de ejecutar comandos bash
   - Ideal para explorar codebases desconocidas o planificar cambios
+- **ask** - Responde preguntas sobre la base de código y conceptos de software. Nunca edita archivos ni ejecuta comandos que cambien el estado.
+- **debug** - Diagnostica fallos leyendo el código y ejecutando builds y tests. Nunca edita archivos; entrega un plan de corrección concreto a **build**.
+- **multitask** - Orquesta solicitudes grandes descomponiéndolas en flujos de trabajo independientes, ejecutándolos en paralelo e integrando los resultados.
 
 Además, incluye un subagente **general** para búsquedas complejas y tareas de varios pasos.
 Se usa internamente y se puede invocar con `@general` en los mensajes.

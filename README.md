@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### Terminal UI
+
+Autopilot's primary interface is the terminal UI (TUI), launched by running `autopilot` with no arguments.
+
+- **Session sidebar** — start new chats, switch between sessions, rename, pin, or delete them
+- **Task stream** — follow chat messages and agent steps (bash commands, file edits, diffs) as they stream in
+- **Prompt composer** — write prompts with slash commands and @-mentions
+- **Agents** — switch between `build`, `plan`, `ask`, `debug`, and `multitask` agents with the `Tab` key
+- **Execution modes** — run `/modes` to switch between **Standard**, **Build**, and **Plan**
+- **Keybinds** — `Ctrl+X` is the leader key; press it followed by a shortcut such as `n` (new session), `l` (list sessions), or `t` (themes); `Ctrl+P` lists all commands
 
 ### Installation
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agents
 
-Autopilot includes two built-in agents you can switch between with the `Tab` key.
+Autopilot includes five built-in agents you can switch between with the `Tab` key.
 
 - **build** - Default, full-access agent for development work
 - **plan** - Read-only agent for analysis and code exploration
   - Denies file edits by default
   - Asks permission before running bash commands
   - Ideal for exploring unfamiliar codebases or planning changes
+- **ask** - Answers questions about the codebase and about software concepts. Never edits files and never runs state-changing commands.
+- **debug** - Diagnoses failures by reading code and running builds and tests. Never edits files; hands a concrete fix plan to **build**.
+- **multitask** - Orchestrates large requests by decomposing them into independent workstreams, executing them in parallel, and integrating the results.
 
 Also included is a **general** subagent for complex searches and multistep tasks.
 This is used internally and can be invoked using `@general` in messages.

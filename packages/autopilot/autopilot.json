@@ -42,6 +42,47 @@
           "tool_call": false
         }
       }
+    },
+    "omniroute": {
+      "name": "OmniRoute",
+      "options": {
+        "baseURL": "http://localhost:20128/v1",
+        "apiKey": "Your api key"
+      },
+      "models": {
+        "auto": { "name": "auto" },
+        "auto/coding": { "name": "auto/coding" },
+        "auto/fast": { "name": "auto/fast" },
+        "auto/cheap": { "name": "auto/cheap" },
+        "kr/claude-sonnet-4.5": { "name": "kr/claude-sonnet-4.5" },
+        "oc/deepseek-v4-flash-free": { "name": "oc/deepseek-v4-flash-free" }
+      }
+    },
+    "agent": {
+      "Observer": {
+        "mode": "subagent",
+        "model": "inherited-from-primary",
+        "temperature": 0.2,
+        "steps": 5,
+        "disable": false,
+        "color": "#6366F1",
+        "permission": {
+          "edit": "deny",
+          "bash": "deny",
+          "read": "allow",
+          "glob": "allow",
+          "grep": "allow",
+          "list": "allow",
+          "task": "deny",
+          "webfetch": "deny",
+          "websearch": "deny",
+          "lsp": "allow",
+          "skill": "deny",
+          "question": "deny",
+          "todowrite": "deny",
+          "external_directory": "deny"
+        }
+      }
     }
   }
 }

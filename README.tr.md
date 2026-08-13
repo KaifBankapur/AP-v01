@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### Terminal Arayüzü
+
+Autopilot'un birincil arayüzü, `autopilot` komutunu bağımsız değişken olmadan çalıştırarak başlatılan terminal arayüzüdür (TUI).
+
+- **Oturum kenar çubuğu** — yeni sohbetler başlatın, oturumlar arasında geçiş yapın, yeniden adlandırın, sabitleyin veya silin
+- **Görev akışı** — sohbet mesajlarını ve aracı adımlarını (bash komutları, dosya düzenlemeleri, diff'ler) gerçek zamanlı takip edin
+- **Komut kutusu** — eğik çizgi komutları ve @bahsetmelerle komutlar yazın
+- **Aracılar** — `Tab` tuşuyla `build`, `plan`, `ask`, `debug` ve `multitask` aracıları arasında geçiş yapın
+- **Yürütme modları** — **Standard**, **Build** ve **Plan** arasında geçiş yapmak için `/modes` çalıştırın
+- **Kısayollar** — `Ctrl+X` lider tuştur; ardından `n` (yeni oturum), `l` (oturum listesi) veya `t` (temalar) gibi bir kısayol tuşlayın; `Ctrl+P` tüm komutları listeler
 
 ### Kurulum
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Ajanlar
 
-Autopilot, `Tab` tuşuyla aralarında geçiş yapabileceğiniz iki yerleşik (built-in) ajan içerir.
+Autopilot, `Tab` tuşuyla aralarında geçiş yapabileceğiniz beş yerleşik (built-in) ajan içerir.
 
 - **build** - Varsayılan, geliştirme çalışmaları için tam erişimli ajan
 - **plan** - Analiz ve kod keşfi için salt okunur ajan
   - Varsayılan olarak dosya düzenlemelerini reddeder
   - Bash komutlarını çalıştırmadan önce izin ister
   - Tanımadığınız kod tabanlarını keşfetmek veya değişiklikleri planlamak için ideal
+- **ask** - Kod tabanı ve yazılım kavramları hakkındaki soruları yanıtlar. Asla dosya düzenlemez ve durum değiştiren komutları asla çalıştırmaz.
+- **debug** - Kodu okuyarak ve build ile testleri çalıştırarak hataları teşhis eder. Asla dosya düzenlemez; somut bir düzeltme planını **build**'e iletir.
+- **multitask** - Büyük istekleri bağımsız iş akışlarına ayırarak, bunları paralel çalıştırıp sonuçları birleştirerek orkestrasyon yapar.
 
 Ayrıca, karmaşık aramalar ve çok adımlı görevler için bir **genel** alt ajan bulunmaktadır.
 Bu dahili olarak kullanılır ve mesajlarda `@general` ile çağrılabilir.

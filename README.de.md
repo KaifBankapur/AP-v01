@@ -39,9 +39,20 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![Autopilot Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://autopilot.ai)
+[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
 
 ---
+
+### Terminal-UI
+
+Die primäre Oberfläche von Autopilot ist die Terminal-UI (TUI), die durch Ausführen von `autopilot` ohne Argumente gestartet wird.
+
+- **Session-Sidebar** — neue Chats starten, zwischen Sessions wechseln, umbenennen, anpinnen oder löschen
+- **Aufgaben-Stream** — Chat-Nachrichten und Agent-Schritte (bash-Befehle, Datei-Edits, Diffs) in Echtzeit verfolgen
+- **Prompt-Eingabe** — Prompts mit Slash-Kommandos und @-Erwähnungen schreiben
+- **Agents** — mit der `Tab`-Taste zwischen `build`, `plan`, `ask`, `debug` und `multitask` wechseln
+- **Ausführungsmodi** — mit `/modes` zwischen **Standard**, **Build** und **Plan** wechseln
+- **Tastenkürzel** — `Ctrl+X` ist die Leader-Taste; danach ein Kürzel wie `n` (neue Session), `l` (Session-Liste) oder `t` (Themes) drücken; `Ctrl+P` listet alle Befehle auf
 
 ### Installation
 
@@ -99,13 +110,16 @@ XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
 
 ### Agents
 
-Autopilot enthält zwei eingebaute Agents, zwischen denen du mit der `Tab`-Taste wechseln kannst.
+Autopilot enthält fünf eingebaute Agents, zwischen denen du mit der `Tab`-Taste wechseln kannst.
 
 - **build** - Standard-Agent mit vollem Zugriff für Entwicklungsarbeit
 - **plan** - Nur-Lese-Agent für Analyse und Code-Exploration
   - Verweigert Datei-Edits standardmäßig
   - Fragt vor dem Ausführen von bash-Befehlen nach
   - Ideal zum Erkunden unbekannter Codebases oder zum Planen von Änderungen
+- **ask** - Beantwortet Fragen zur Codebasis und zu Softwarekonzepten. Ändert nie Dateien und führt nie zustandsändernde Befehle aus.
+- **debug** - Diagnostiziert Fehler durch Lesen des Codes sowie das Ausführen von Builds und Tests. Ändert nie Dateien; übergibt einen konkreten Fix-Plan an **build**.
+- **multitask** - Orchestriert große Anfragen, indem es sie in unabhängige Arbeitsströme zerlegt, parallel ausführt und die Ergebnisse integriert.
 
 Außerdem ist ein **general**-Subagent für komplexe Suchen und mehrstufige Aufgaben enthalten.
 Dieser wird intern genutzt und kann in Nachrichten mit `@general` aufgerufen werden.

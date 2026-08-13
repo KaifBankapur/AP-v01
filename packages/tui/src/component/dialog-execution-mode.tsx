@@ -1,3 +1,4 @@
+import { useLocal } from "../context/local"
 import { createMemo } from "solid-js"
 import { DialogSelect, type DialogSelectOption } from "../ui/dialog-select"
 import { useDialog } from "../ui/dialog"
@@ -11,6 +12,7 @@ export function DialogExecutionMode() {
   const execution = useExecution()
   const dialog = useDialog()
   const toast = useToast()
+  const local = useLocal()
 
   function selectMode(mode: ExecutionMode) {
     dialog.clear()
@@ -31,6 +33,37 @@ export function DialogExecutionMode() {
           variant: "info",
           duration: 3000,
         })
+        // --- AUTOSWITCH: update the selected model based on the new mode ---
+        const newMode = mode
+        if (newMode === "local") {
+          const coder = execution.role("coder")()
+          if (coder?.tag === "selected") {
+            // Ensure an agent is selected so model.set() works
+            const currentAgent = local.agent.current()
+            if (!currentAgent) {
+              const firstAgent = local.agent.list().at(0)
+              if (firstAgent) void local.agent.set(firstAgent.name)
+            }
+            void local.model.set(
+              { providerID: coder.providerID, modelID: coder.modelID },
+              { recent: true }
+            )
+          }
+        } else if (newMode === "hybrid") {
+          const planner = execution.role("planner")()
+          if (planner?.tag === "selected") {
+            const currentAgent = local.agent.current()
+            if (!currentAgent) {
+              const firstAgent = local.agent.list().at(0)
+              if (firstAgent) void local.agent.set(firstAgent.name)
+            }
+            void local.model.set(
+              { providerID: planner.providerID, modelID: planner.modelID },
+              { recent: true }
+            )
+          }
+        }
+        // cloud mode: keep the current model (no change)
       })
       .catch(() => {
         toast.show({
