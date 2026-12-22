@@ -9,6 +9,7 @@ import { UpgradeCommand } from "./cli/cmd/upgrade"
 import { UninstallCommand } from "./cli/cmd/uninstall"
 import { ModelsCommand } from "./cli/cmd/models"
 import { LocalCommand } from "./cli/cmd/local"
+import { FreeLLMAPICommand } from "./cli/cmd/freellmapi"
 import { UI } from "./cli/ui"
 import { InstallationVersion } from "@autopilot-ai/core/installation/version"
 import { FormatError } from "./cli/error"
@@ -95,6 +96,7 @@ const cli = yargs(args)
   .command(WebCommand)
   .command(ModelsCommand)
   .command(LocalCommand)
+  .command(FreeLLMAPICommand)
   .command(StatsCommand)
   .command(ExportCommand)
   .command(ImportCommand)

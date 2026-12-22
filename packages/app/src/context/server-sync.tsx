@@ -586,6 +586,7 @@ export function createServerSyncContextInner(serverSDK: ServerSDK) {
       event.current?.type === "session.forked" ||
       eventType === "command.updated" ||
       eventType === "config.updated" ||
+      eventType === "local.mode.updated" ||
       eventType === "agent.updated"
     )
       queue.push(key)

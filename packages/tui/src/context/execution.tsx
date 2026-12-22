@@ -58,6 +58,7 @@ export const { use: useExecution, provider: ExecutionProvider } = createSimpleCo
           warning: status?.mode === "local" && !status?.running ? OLLAMA_NOT_RUNNING_MESSAGE : undefined,
         })
       })
+      return status?.models
     }
 
     const refresh = () => load().catch(() => undefined)
@@ -67,11 +68,27 @@ export const { use: useExecution, provider: ExecutionProvider } = createSimpleCo
       void load().catch(() => {})
     })
 
-    // While local mode is active and Ollama is down, keep probing so the UI
-    // notices the moment the user starts the daemon and local models come up.
+    // While local mode is active, keep probing so the UI notices:
+    // 1. When Ollama starts (if it was down)
+    // 2. When new models are pulled or existing models are removed
+    // On each tick the Ollama tag list is compared with the previous snapshot;
+    // when it changes, setMode re-syncs the catalog + provider state.
+    let lastModelsDigest = ""
     createEffect(() => {
-      if (store.mode !== "local" || store.running) return
-      const timer = setInterval(() => void refresh(), 3000)
+      if (store.mode !== "local") return
+      const timer = setInterval(async () => {
+        try {
+          const models = await sdk.client.local.get().then((res) => res.data?.models)
+          const digest = Array.isArray(models) ? models.map((m: any) => `${m.name}:${m.size}`).join(",") : ""
+          if (digest && digest !== lastModelsDigest) {
+            if (lastModelsDigest !== "") {
+              // Models changed — trigger a full catalog + provider re-sync.
+              await setMode("local")
+            }
+            lastModelsDigest = digest
+          }
+        } catch {}
+      }, 5_000)
       onCleanup(() => clearInterval(timer))
     })
 

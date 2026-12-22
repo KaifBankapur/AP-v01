@@ -45,11 +45,13 @@ export const { use: useModels, provider: ModelsProvider } = createSimpleContext(
           provider: p,
         })),
       )
-      // Local mode shows only the local engines actually installed on this
-      // machine (Ollama/AirLLM). Cloud and hybrid keep the full catalog so the
-      // picker reacts automatically when the execution mode changes.
-      if (providers.mode() !== "local") return all
-      return all.filter((m) => ExecutionRouter.LOCAL_PROVIDERS.has(m.provider.id))
+      // Each mode gets its own catalog: cloud shows only remote providers,
+      // local shows only installed engines (Ollama/AirLLM), hybrid shows both.
+      // The picker therefore reacts when the execution mode changes.
+      const mode = providers.mode()
+      if (mode === "cloud") return all.filter((m) => !ExecutionRouter.LOCAL_PROVIDERS.has(m.provider.id))
+      if (mode === "local") return all.filter((m) => ExecutionRouter.LOCAL_PROVIDERS.has(m.provider.id))
+      return all
     })
 
     const release = createMemo(

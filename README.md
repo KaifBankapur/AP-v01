@@ -1,147 +1,155 @@
-<p align="center">
-  <a href="https://github.com/KaifBankapur/AP-v01">
-    <picture>
-      <source srcset="packages/console/app/src/asset/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset="packages/console/app/src/asset/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src="packages/console/app/src/asset/logo-ornate-light.svg" alt="Autopilot logo">
-    </picture>
-  </a>
-</p>
-<p align="center">The open source AI coding agent.</p>
-<p align="center">
-  <a href="https://autopilot.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/autopilot-ai"><img alt="npm" src="https://img.shields.io/npm/v/autopilot-ai?style=flat-square" /></a>
-  <a href="https://github.com/KaifBankapur/AP-v01/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/KaifBankapur/AP-v01?style=flat-square" /></a>
-</p>
+﻿# Autopilot (Source Code Package)
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+## What this is
+Autopilot is a local AI-assisted development system/workspace (a Bun + TypeScript monorepo). It includes the core CLI/TUI app, web app, desktop app (Electron), SDKs, and supporting packages.
 
-[![Autopilot Terminal UI](screenshot-uk.png)](https://autopilot.ai)
+This CD/folder contains the **source code + project config** (no `node_modules`, no build outputs, no `.git` history) to keep the size small.
 
----
+## Requirements
+### Main system
+- **Bun** v1.3+ (required/recommended)
+- **Node.js** 18+ (recommended for desktop/electron tooling)
+- **Git** (optional)
+- **Internet connection** (needed once for `bun install`, and for cloud model providers)
 
-### Terminal UI
+### Desktop app (extra, if native modules need building)
+- **Python 3** (for node-gyp/native builds, if required)
+- **Visual Studio Build Tools** (Windows) with "Desktop development with C++" (only if `bun install` fails on native modules like `node-pty`)
 
-Autopilot's primary interface is the terminal UI (TUI), launched by running `autopilot` with no arguments.
+### Optional Python ML template scripts
+- **Python** 3.10+
+- Packages in `requirements.txt`
 
-- **Session sidebar** — start new chats, switch between sessions, rename, pin, or delete them
-- **Task stream** — follow chat messages and agent steps (bash commands, file edits, diffs) as they stream in
-- **Prompt composer** — write prompts with slash commands and @-mentions
-- **Agents** — switch between `build`, `plan`, `ask`, `debug`, and `multitask` agents with the `Tab` key
-- **Execution modes** — run `/modes` to switch between **Standard**, **Build**, and **Plan**
-- **Keybinds** — `Ctrl+X` is the leader key; press it followed by a shortcut such as `n` (new session), `l` (list sessions), or `t` (themes); `Ctrl+P` lists all commands
+## Quick Start (Windows / PowerShell)
+> Copy the folder off the CD to a writable location first (example: `C:\Autopilot\`). Do not run directly from the CD.
 
-### Installation
-
-```bash
-# YOLO
-curl -fsSL https://autopilot.ai/install | bash
-
-# Package managers
-npm i -g autopilot-ai@latest        # or bun/pnpm/yarn
-scoop install autopilot             # Windows
-choco install autopilot             # Windows
-brew install anomalyco/tap/autopilot # macOS and Linux (recommended, always up to date)
-brew install autopilot              # macOS and Linux (official brew formula, updated less)
-sudo pacman -S autopilot            # Arch Linux (Stable)
-paru -S autopilot-bin               # Arch Linux (Latest from AUR)
-mise use -g autopilot               # Any OS
-nix run nixpkgs#autopilot           # or github:KaifBankapur/AP-v01 for the latest dev branch
+### 1) Install Bun
+```powershell
+powershell -c "irm bun.sh/install.ps1 | iex"
+```
+Restart PowerShell, then verify:
+```powershell
+bun --version
 ```
 
-> [!TIP]
-> Remove versions older than 0.1.x before installing.
-
-### Desktop App (BETA)
-
-Autopilot is also available as a desktop application. Download directly from the [releases page](https://github.com/KaifBankapur/AP-v01/releases) or [autopilot.ai/download](https://autopilot.ai/download).
-
-| Platform              | Download                            |
-| --------------------- | ----------------------------------- |
-| macOS (Apple Silicon) | `autopilot-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `autopilot-desktop-mac-x64.dmg`     |
-| Windows               | `autopilot-desktop-windows-x64.exe` |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`      |
-
-```bash
-# macOS (Homebrew)
-brew install --cask autopilot-desktop
-# Windows (Scoop)
-scoop bucket add extras; scoop install extras/autopilot-desktop
+### 2) (Optional) Install Node.js
+```powershell
+winget install OpenJS.NodeJS.LTS
+```
+Verify:
+```powershell
+node --version
+npm --version
 ```
 
-#### Installation Directory
-
-The install script respects the following priority order for the installation path:
-
-1. `$AUTOPILOT_INSTALL_DIR` - Custom installation directory
-2. `$XDG_BIN_DIR` - XDG Base Directory Specification compliant path
-3. `$HOME/bin` - Standard user binary directory (if it exists or can be created)
-4. `$HOME/.autopilot/bin` - Default fallback
-
-```bash
-# Examples
-AUTOPILOT_INSTALL_DIR=/usr/local/bin curl -fsSL https://autopilot.ai/install | bash
-XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://autopilot.ai/install | bash
+### 3) Install dependencies (node_modules)
+```powershell
+cd C:\Autopilot\AP-v01
+bun install
 ```
 
-### Agents
+## Model / Provider Setup (API keys)
+You need **one** working model option before using AI features.
 
-Autopilot includes five built-in agents you can switch between with the `Tab` key.
+### Option A — Connect a cloud provider (API key)
+#### Step 1: Create an API key from your provider
+Create a key from the provider you want to use (examples):
+- OpenAI -> `OPENAI_API_KEY`
+- Anthropic -> `ANTHROPIC_API_KEY`
+- OpenRouter -> `OPENROUTER_API_KEY`
+- AWS Bedrock bearer token -> `AWS_BEARER_TOKEN_BEDROCK`
 
-- **build** - Default, full-access agent for development work
-- **plan** - Read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
-- **ask** - Answers questions about the codebase and about software concepts. Never edits files and never runs state-changing commands.
-- **debug** - Diagnoses failures by reading code and running builds and tests. Never edits files; hands a concrete fix plan to **build**.
-- **multitask** - Orchestrates large requests by decomposing them into independent workstreams, executing them in parallel, and integrating the results.
+#### Step 2: Add the key (choose one method)
+**Method 1 (recommended): `.env` file**
+```powershell
+cd C:\Autopilot\AP-v01
+Copy-Item .env.example .env
+notepad .env
+```
+Open `.env` and set your key (example):
+```env
+OPENAI_API_KEY=your_api_key_here
+```
+Save the file.
 
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
+**Method 2: Set for current PowerShell session (temporary)**
+```powershell
+$env:OPENAI_API_KEY="your_api_key_here"
+```
+(Use the variable name that matches your provider.)
 
-Learn more about [agents](https://autopilot.ai/docs/agents).
+**Method 3: Save permanently for your Windows user (persistent)**
+```powershell
+setx OPENAI_API_KEY "your_api_key_here"
+```
+After `setx`, close and reopen PowerShell.
 
-### Documentation
+#### Step 3: Start Autopilot
+```powershell
+cd C:\Autopilot\AP-v01
+bun run dev
+```
 
-For more info on how to configure Autopilot, [**head over to our docs**](https://autopilot.ai/docs).
+#### Step 4: Confirm it works
+- Start the app and send a test prompt.
+- If you get an auth/model error, double-check the key name/value and restart the terminal/app.
 
-### Contributing
+### Option B — Local model (no API key)
+Install Ollama and pull a model:
+```powershell
+winget install Ollama.Ollama
+ollama pull qwen2.5-coder:14b
+```
+Make sure Ollama is running, then start Autopilot:
+```powershell
+cd C:\Autopilot\AP-v01
+bun run dev
+```
 
-If you're interested in contributing to Autopilot, please read our [contributing docs](./CONTRIBUTING.md) before submitting a pull request.
+> Notes: Model weights are not included on the CD (large). Cloud models need internet + a valid key. Local models must be downloaded once.
 
-### Building on Autopilot
+## Run the system
+Run from `AP-v01`:
 
-If you are working on a project that's related to Autopilot and is using "autopilot" as part of its name, for example "autopilot-dashboard" or "autopilot-mobile", please add a note to your README to clarify that it is not built by the Autopilot team and is not affiliated with us in any way.
+```powershell
+# Main CLI/TUI (dev)
+bun run dev
 
-### Acknowledgements
+# Web app (dev)
+bun run dev:web
 
-Autopilot is based on [sst/opencode](https://github.com/sst/opencode).
+# Desktop app (Electron, dev)
+bun run dev:desktop
+```
 
----
+## Desktop app notes (Windows)
+- Desktop source is included in `AP-v01/packages/desktop/`.
+- Run dev: `bun run dev:desktop`
+- Build/package for Windows (after deps installed):
+```powershell
+cd C:\Autopilot\AP-v01
+bun run --cwd packages/desktop package:win
+```
+- If native module install fails, install Visual Studio Build Tools (C++ workload) and Python, then run `bun install` again.
 
-**Join our community** [Discord](https://discord.gg/autopilot) | [X.com](https://x.com/autopilot)
+## Optional: Type check
+```powershell
+bun run typecheck
+```
+
+## Optional: Python ML template scripts
+Templates location: `AP-v01/.autopilot/skills/ml-engineer/templates/`
+
+```powershell
+cd C:\Autopilot\AP-v01
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r .\requirements.txt
+python .autopilot\skills\ml-engineer\templates\local-backend.py
+```
+
+## Notes / Troubleshooting
+- `node_modules` are **not included** to keep the CD size small. Run `bun install` after copying.
+- `packages/` source code (including desktop/web/app/sdk packages) is included.
+- If AI responses do not work, confirm the provider API key is set correctly or Ollama is running with a pulled model.
+- For a clean setup, use a local drive path (not the CD) and restart the terminal after installs.

@@ -29,6 +29,7 @@ import { FSUtil } from "@autopilot-ai/core/fs-util"
 import { isRecord } from "@/util/record"
 import { optional } from "@autopilot-ai/core/schema"
 import { ProviderTransform } from "./transform"
+import { FreeLLMAPI } from "./freellmapi"
 import { ProviderV2 } from "@autopilot-ai/core/provider"
 import { ModelV2 } from "@autopilot-ai/core/model"
 import { ModelStatus } from "./model-status"
@@ -962,6 +963,41 @@ function custom(dep: CustomDep): Record<string, CustomLoader> {
         options,
       }
     }),
+    // FreeLLMAPI is a self-hosted OpenAI-compatible gateway that routes across
+    // a pool of free upstream models. The gateway owns quota/fallback, so
+    // Autopilot only needs its live model catalog and a stable `auto` default.
+    freellmapi: Effect.fnUntraced(function* () {
+      const cfg = yield* dep.config()
+      const env = yield* dep.env()
+      const config = cfg.provider?.["freellmapi"]
+      const configuredBaseURL = config?.options?.baseURL
+      const configuredApiKey = config?.options?.apiKey
+      const baseURL = FreeLLMAPI.baseURL(
+        typeof configuredBaseURL === "string" && configuredBaseURL.trim() !== ""
+          ? configuredBaseURL
+          : (env["FREELLMAPI_BASE_URL"] ?? FreeLLMAPI.DEFAULT_BASE_URL),
+      )
+      const apiKey =
+        typeof configuredApiKey === "string" && configuredApiKey.trim() !== ""
+          ? configuredApiKey
+          : (env["FREELLMAPI_API_KEY"] ?? "freellmapi-local")
+      // Autoload only when the user has opted in via config or env. Probing the
+      // default localhost port unconditionally would silently add a provider for
+      // anyone running FreeLLMAPI for another tool.
+      if (!config && !env["FREELLMAPI_BASE_URL"] && !env["FREELLMAPI_API_KEY"]) return { autoload: false }
+      return {
+        autoload: true,
+        options: { baseURL, apiKey },
+        async discoverModels(): Promise<Record<string, Model>> {
+          try {
+            const list = await FreeLLMAPI.models({ baseURL, apiKey })
+            return Object.fromEntries(list.map((model) => [model.id, fromFreeLLMAPIModel(model, baseURL)]))
+          } catch {
+            return {}
+          }
+        },
+      }
+    }),
     // The ollama loader merges last so an installed local daemon never shadows
     // configured/credentialed cloud providers when defaultModel picks the first
     // available provider.
@@ -976,8 +1012,9 @@ function custom(dep: CustomDep): Record<string, CustomLoader> {
           try {
             const models: Record<string, Model> = {}
             const tags = await ollamaTags(endpoint)
-            const vision = await ollamaVisionNames(tags, endpoint)
+            const metadata = await ollamaMetadata(tags, endpoint)
             for (const tag of tags) {
+              const capabilities = metadata.get(tag.name)?.capabilities
               models[tag.name] = {
                 id: ModelV2.ID.make(tag.name),
                 providerID: ProviderV2.ID.make("ollama"),
@@ -993,8 +1030,15 @@ function custom(dep: CustomDep): Record<string, CustomLoader> {
                   temperature: true,
                   reasoning: false,
                   attachment: false,
-                  toolcall: true,
-                  input: { text: true, audio: false, image: vision.has(tag.name), video: false, pdf: false },
+                  toolcall: capabilities?.includes("tools") ?? false,
+                  input: {
+                    text: true,
+                    audio: false,
+                    image:
+                      capabilities?.includes("vision") || metadata.get(tag.name)?.model_info?.["vision"] === true,
+                    video: false,
+                    pdf: false,
+                  },
                   output: { text: true, audio: false, image: false, video: false, pdf: false },
                   interleaved: false,
                 },
@@ -1443,18 +1487,17 @@ async function ollamaShow(name: string, endpoint: string): Promise<OllamaDaemon.
   return Schema.decodeUnknownOption(OllamaDaemon.Show)(data).pipe(Option.getOrUndefined)
 }
 
-async function ollamaVisionNames(
+async function ollamaMetadata(
   tags: readonly OllamaDaemon.Tag[],
   endpoint: string,
-): Promise<Set<string>> {
-  const names = new Set<string>()
-  for (const tag of tags) {
-    const show = await ollamaShow(tag.name, endpoint)
-    if (show && (show.capabilities?.includes("vision") || show.model_info?.["vision"] === true)) {
-      names.add(tag.name)
-    }
-  }
-  return names
+): Promise<Map<string, OllamaDaemon.Show>> {
+  const metadata = await Promise.all(tags.map((tag) => ollamaShow(tag.name, endpoint)))
+  return new Map(
+    tags.flatMap((tag, index) => {
+      const show = metadata[index]
+      return show ? [[tag.name, show] as const] : []
+    }),
+  )
 }
 
 async function airllmModels(endpoint: string): Promise<readonly AirLLMBridge.Model[]> {
@@ -1465,6 +1508,38 @@ async function airllmModels(endpoint: string): Promise<readonly AirLLMBridge.Mod
     Option.map((list) => list.data),
     Option.getOrElse(() => []),
   )
+}
+
+function fromFreeLLMAPIModel(model: FreeLLMAPI.Model, baseURL: string): Model {
+  const vision = model.capabilities?.vision ?? false
+  return {
+    id: ModelV2.ID.make(model.id),
+    providerID: ProviderV2.ID.make("freellmapi"),
+    // The gateway calls this router "Auto"; present it as the Unlimited model.
+    name: model.id === "auto" ? "Unlimited" : (model.name ?? model.id),
+    family: model.owned_by ?? "",
+    api: { id: model.id, url: baseURL, npm: "@ai-sdk/openai-compatible" },
+    status: "active",
+    headers: {},
+    options: {},
+    cost: { input: 0, output: 0, cache: { read: 0, write: 0 } },
+    limit: {
+      context: model.context_length ?? 0,
+      input: model.max_input_tokens,
+      output: model.max_output_tokens ?? 0,
+    },
+    capabilities: {
+      temperature: model.capabilities?.temperature ?? true,
+      reasoning: model.capabilities?.reasoning ?? model.capabilities?.thinking ?? false,
+      attachment: vision,
+      toolcall: model.capabilities?.tool_calling ?? true,
+      input: { text: true, audio: false, image: vision, video: false, pdf: false },
+      output: { text: true, audio: false, image: false, video: false, pdf: false },
+      interleaved: false,
+    },
+    release_date: "",
+    variants: {},
+  }
 }
 
 const layer = Layer.effect(
@@ -1491,6 +1566,18 @@ const layer = Layer.effect(
         catalog[ollamaID] = { id: ollamaID, source: "custom", name: "Ollama", env: [], options: {}, models: {} }
         const airllmID = ProviderV2.ID.make("airllm")
         catalog[airllmID] = { id: airllmID, source: "custom", name: "AirLLM", env: [], options: {}, models: {} }
+        // Seed FreeLLMAPI so env-only configuration works without writing a
+        // provider block first. Its custom loader still decides whether to
+        // autoload based on config/env opt-in.
+        const freellmapiID = ProviderV2.ID.make("freellmapi")
+        catalog[freellmapiID] = {
+          id: freellmapiID,
+          source: "custom",
+          name: "FreeLLMAPI",
+          env: [],
+          options: {},
+          models: {},
+        }
         const database = mapValues(catalog, toPublicInfo)
 
         const providers: Record<ProviderV2.ID, Info> = {} as Record<ProviderV2.ID, Info>

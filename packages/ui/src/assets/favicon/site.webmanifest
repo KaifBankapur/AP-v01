@@ -1,8 +1,8 @@
 {
-  "name": "Autopilot",
-  "short_name": "Autopilot",
+  "name": "AutoPilot",
+  "short_name": "AutoPilot",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/?auth_token=YXV0b3BpbG90OkF1dG9QaWxvdC1XZWItMjAyNg==",
   "scope": "/",
   "icons": [
     {

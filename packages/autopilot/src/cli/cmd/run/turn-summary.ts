@@ -1,4 +1,5 @@
 import * as Locale from "@/util/locale"
+import { getModeIcon } from "@autopilot-ai/tui/util/mode-icon"
 import type { SessionMessages } from "./session.shared"
 import type { RunProvider, StreamCommit } from "./types"
 
@@ -10,7 +11,7 @@ export function turnSummaryCommit(input: {
 }): StreamCommit {
   return {
     kind: "system",
-    text: `▣ ${input.agent} · ${input.model} · ${input.duration}`,
+    text: `${getModeIcon(input.agent)} ${input.agent} · ${input.model} · ${input.duration}`,
     phase: "final",
     source: "system",
     summary: {

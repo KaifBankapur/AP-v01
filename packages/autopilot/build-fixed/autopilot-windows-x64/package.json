@@ -1,0 +1,11 @@
+{
+  "name": "autopilot-windows-x64",
+  "version": "1.18.5-202608162013",
+  "preferUnplugged": true,
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ]
+}

@@ -135,6 +135,24 @@ describe("applyGlobalEvent", () => {
 })
 
 describe("applyDirectoryEvent", () => {
+  test("updates local execution mode", () => {
+    const [store, setStore] = createStore(
+      baseState({ config: { local: { enabled: true, mode: "cloud" } } as State["config"] }),
+    )
+
+    applyDirectoryEvent({
+      event: { type: "local.mode.updated", properties: { mode: "local" } },
+      store,
+      setStore,
+      push() {},
+      directory: "/tmp",
+      loadLsp() {},
+    })
+
+    expect(store.config.local?.mode).toBe("local")
+    expect(store.config.local?.enabled).toBe(true)
+  })
+
   test("initializes text delta accumulation from the current part text", () => {
     const part = { ...textPart("part", "session", "message"), text: "existing" }
     const [store, setStore] = createStore(baseState({ part: { message: [part] } }))

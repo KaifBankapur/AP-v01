@@ -1,1 +1,24 @@
-../../ui/src/assets/favicon/site.webmanifest
+{
+  "name": "AutoPilot",
+  "short_name": "AutoPilot",
+  "id": "/",
+  "start_url": "/?auth_token=YXV0b3BpbG90OkF1dG9QaWxvdC1XZWItMjAyNg==",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/web-app-manifest-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/web-app-manifest-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "theme_color": "#080808",
+  "background_color": "#080808",
+  "display": "standalone"
+}

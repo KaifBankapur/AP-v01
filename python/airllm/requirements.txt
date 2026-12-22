@@ -1,0 +1,4 @@
+﻿torch
+airllm
+uvicorn
+fastapi

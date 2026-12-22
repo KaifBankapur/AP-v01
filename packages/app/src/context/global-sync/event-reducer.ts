@@ -127,6 +127,14 @@ export function applyDirectoryEvent(input: {
       input.push(input.directory)
       return
     }
+    case "local.mode.updated": {
+      const properties = event.properties as { mode: "cloud" | "local" | "hybrid" }
+      input.setStore("config", (config) => ({
+        ...config,
+        local: { ...config.local, mode: properties.mode },
+      }))
+      break
+    }
     case "session.created": {
       const info = (event.properties as { info: Session }).info
       const result = Binary.search(input.store.session, info.id, (s) => s.id)

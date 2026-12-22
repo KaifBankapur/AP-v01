@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"
+     role="img" aria-label="Solid block letter A mascot with black, grey and purple layers, mafia specs and a sly smirk">
+  <defs>
+    <linearGradient id="grey" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#C9CCD3"/>
+      <stop offset="0.5" stop-color="#8B9099"/>
+      <stop offset="1" stop-color="#5B6068"/>
+    </linearGradient>
+    <linearGradient id="purple" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#A78BFA"/>
+      <stop offset="0.45" stop-color="#6D28D9"/>
+      <stop offset="1" stop-color="#3B0F73"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#F6E27A"/>
+      <stop offset="0.5" stop-color="#C9A227"/>
+      <stop offset="1" stop-color="#8A6D1F"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Solid block A: flat top, splayed legs, wide crossbar, trapezoidal counter -->
+  <!-- Black outer -->
+  <path fill="#0B0B10" fill-rule="evenodd" d="
+    M210 70 L302 70 L392 430 L320 430 L300 360 L212 360 L192 430 L120 430 Z
+    M240 130 L272 130 L288 280 L224 280 Z"/>
+
+  <!-- Grey inner layer -->
+  <g transform="translate(256 250) scale(0.88) translate(-256 -250)">
+    <path fill="url(#grey)" fill-rule="evenodd" d="
+      M210 70 L302 70 L392 430 L320 430 L300 360 L212 360 L192 430 L120 430 Z
+      M240 130 L272 130 L288 280 L224 280 Z"/>
+  </g>
+
+  <!-- Purple core -->
+  <g transform="translate(256 250) scale(0.76) translate(-256 -250)">
+    <path fill="url(#purple)" fill-rule="evenodd" d="
+      M210 70 L302 70 L392 430 L320 430 L300 360 L212 360 L192 430 L120 430 Z
+      M240 130 L272 130 L288 280 L224 280 Z"/>
+  </g>
+
+  <!-- Cocked pixel mafia specs -->
+  <g transform="translate(0 -16) rotate(-6 256 300)">
+    <path fill="#000000" opacity="0.45" transform="translate(3 5)" d="
+      M170 277 H238 V285 H246 V317 H238 V325 H170 V317 H162 V285 H170 Z
+      M274 277 H342 V285 H350 V317 H342 V325 H274 V317 H266 V285 H274 Z
+      M246 289 H274 V303 H246 Z"/>
+    <path fill="#000000" d="
+      M170 277 H238 V285 H246 V317 H238 V325 H170 V317 H162 V285 H170 Z
+      M274 277 H342 V285 H350 V317 H342 V325 H274 V317 H266 V285 H274 Z
+      M246 289 H274 V303 H246 Z
+      M162 285 H146 V293 H134 V301 H162 Z
+      M350 285 H366 V293 H378 V301 H350 Z"/>
+    <path fill="url(#gold)" d="
+      M170 277 h68 v3 Z M274 277 h68 v3 Z M246 289 h28 v3 Z"/>
+    <path fill="#DDD6FE" opacity="0.55" d="
+      M172 287 h18 v9 h-18 Z M172 299 h9 v9 h-9 Z
+      M276 287 h18 v9 h-18 Z M276 299 h9 v9 h-9 Z"/>
+  </g>
+
+  <!-- Sly smirk -->
+  <path d="M236 320 Q256 331 278 323" fill="none" stroke="#E8C86A"
+        stroke-width="5" stroke-linecap="round"/>
+</svg>

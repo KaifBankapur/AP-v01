@@ -41,6 +41,7 @@ import type {
 import { useLocal } from "../../context/local"
 import { useExecution } from "../../context/execution"
 import { Locale } from "../../util/locale"
+import { MODE_ICONS, DEFAULT_MODE_ICON, getModeIcon } from "../../util/mode-icon"
 import { webSearchProviderLabel } from "../../util/tool-display"
 import { useRenderer, useTerminalDimensions, type JSX } from "@opentui/solid"
 import { useSDK } from "../../context/sdk"
@@ -1581,7 +1582,7 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
                       : local.agent.color(props.message.agent),
                 }}
               >
-                ▣{" "}
+                {getModeIcon(props.message.agent)}{" "}
               </span>{" "}
               <span style={{ fg: theme.text }}>{Locale.titlecase(props.message.mode)}</span>
               <span style={{ fg: theme.textMuted }}> · {model()}</span>

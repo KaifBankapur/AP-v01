@@ -1,7 +1,7 @@
 {
   "$schema": "https://autopilot.ai/config.json",
   "local": {
-    "mode": "local",
+    "mode": "cloud",
     "enabled": true,
     "ollama": {
       "endpoint": "http://127.0.0.1:11434",
@@ -11,17 +11,7 @@
     "airllm": {
       "managed": false
     },
-    "execution": {
-      "planner": {
-        "preferred": ["ollama/qwen2.5-coder:14b"]
-      },
-      "coder": {
-        "preferred": ["ollama/qwen2.5-coder:14b"]
-      },
-      "reviewer": {
-        "preferred": ["ollama/qwen2.5-coder:14b"]
-      }
-    }
+    "execution": {}
   },
   "provider": {
     "ollama": {
@@ -43,19 +33,14 @@
         }
       }
     },
-    "omniroute": {
-      "name": "OmniRoute",
+    "freellmapi": {
+      "name": "FreeLLMAPI",
+      "npm": "@ai-sdk/openai-compatible",
+      "api": "http://127.0.0.1:31415/v1",
+      "env": ["FREELLMAPI_API_KEY"],
       "options": {
-        "baseURL": "http://localhost:20128/v1",
-        "apiKey": "Your api key"
-      },
-      "models": {
-        "auto": { "name": "auto" },
-        "auto/coding": { "name": "auto/coding" },
-        "auto/fast": { "name": "auto/fast" },
-        "auto/cheap": { "name": "auto/cheap" },
-        "kr/claude-sonnet-4.5": { "name": "kr/claude-sonnet-4.5" },
-        "oc/deepseek-v4-flash-free": { "name": "oc/deepseek-v4-flash-free" }
+        "baseURL": "http://127.0.0.1:31415/v1",
+        "apiKey": "freellmapi-9c86a64310c0879153002789959fe7f62ff4ffcdb7cd0b6b"
       }
     },
     "agent": {

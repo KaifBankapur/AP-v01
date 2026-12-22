@@ -75,6 +75,23 @@ const layer = Layer.effect(
       const candidateSet = yield* candidates()
 
       if (mode === "cloud") {
+        // A user-pinned role model wins in cloud mode too; otherwise fall back
+        // to the configured default model. Local engines are never eligible.
+        const preferred = local.execution?.[role]?.preferred ?? []
+        const legacy = legacyRoleRef(local, role)
+        const ref = [...preferred, ...(legacy ? [legacy] : [])].find(Boolean)
+        const cloudCandidates = candidateSet.filter((c) => c.available && !c.local)
+        const pinned = ref ? Router.resolveRef(ref, cloudCandidates) : undefined
+        if (ref && pinned) {
+          return {
+            tag: "selected" as const,
+            role,
+            providerID: pinned.providerID,
+            modelID: pinned.modelID,
+            plan: [{ ref, status: "selected" as const, detail: "user-configured role model" }],
+            reason: `cloud mode: ${role} model set by user (${pinned.providerID}/${pinned.modelID})`,
+          }
+        }
         const cloud = yield* provider.defaultModel().pipe(Effect.option)
         if (Option.isSome(cloud)) {
           return {

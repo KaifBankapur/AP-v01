@@ -181,6 +181,32 @@ describe("OllamaDaemon", () => {
       })
       expect(llama?.enabled).toBe(true)
       expect(llama?.status).toBe("active")
+      expect(llama?.capabilities.tools).toBe(true)
+    } finally {
+      fake.stop()
+    }
+  })
+
+  test("does not advertise tools for Ollama models without tool support", async () => {
+    const gemmaTag = { ...llamaTag, name: "gemma3:latest", digest: "gemma123" }
+    const fake = fakeOllama([gemmaTag], {
+      "gemma3:latest": {
+        model: "gemma3:latest",
+        details: { family: "gemma3", parameter_size: "4B", quantization_level: "Q4_K_M" },
+        capabilities: ["completion"],
+      },
+    })
+    try {
+      const models = await run(
+        Effect.gen(function* () {
+          const catalog = yield* Catalog.Service
+          yield* OllamaDaemon.syncCatalog(catalog, { endpoint: fake.endpoint })
+          return yield* catalog.model.all()
+        }),
+        Layer.provideMerge(catalogLayer, FetchHttpClient.layer),
+      )
+      const gemma = models.find((model) => model.id === ModelV2.ID.make("gemma3:latest"))
+      expect(gemma?.capabilities.tools).toBe(false)
     } finally {
       fake.stop()
     }
@@ -274,6 +300,42 @@ describe("OllamaDaemon", () => {
       )
       const qwen = result.find((model) => model.id === ModelV2.ID.make("qwen2.5:7b"))
       expect(qwen?.capabilities.input).toEqual(["text"])
+    } finally {
+      fake.stop()
+    }
+  })
+
+  test("re-probes model capabilities on re-sync instead of returning stale cache", async () => {
+    const gemmaTag = { ...llamaTag, name: "gemma3:latest", digest: "gemma123" }
+    // First sync: model reports no tool support.
+    const shows: Record<string, unknown> = {
+      "gemma3:latest": {
+        model: "gemma3:latest",
+        details: { family: "gemma3", parameter_size: "4B" },
+        capabilities: ["completion"],
+      },
+    }
+    const fake = fakeOllama([gemmaTag], shows)
+    try {
+      const result = await run(
+        Effect.gen(function* () {
+          const catalog = yield* Catalog.Service
+          yield* OllamaDaemon.syncCatalog(catalog, { endpoint: fake.endpoint })
+          const before = (yield* catalog.model.all()).find((m) => m.id === ModelV2.ID.make("gemma3:latest"))
+          // Simulate user updating the model so it now supports tools.
+          shows["gemma3:latest"] = {
+            model: "gemma3:latest",
+            details: { family: "gemma3", parameter_size: "4B" },
+            capabilities: ["completion", "tools"],
+          }
+          yield* OllamaDaemon.syncCatalog(catalog, { endpoint: fake.endpoint })
+          const after = (yield* catalog.model.all()).find((m) => m.id === ModelV2.ID.make("gemma3:latest"))
+          return { before, after }
+        }),
+        Layer.provideMerge(catalogLayer, FetchHttpClient.layer),
+      )
+      expect(result.before?.capabilities.tools).toBe(false)
+      expect(result.after?.capabilities.tools).toBe(true)
     } finally {
       fake.stop()
     }

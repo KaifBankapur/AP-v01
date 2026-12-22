@@ -208,7 +208,7 @@ export interface SyncCatalogInput {
  * longer installed are removed. The registration lives for as long as the
  * enclosing `Scope`.
  */
-const visionCache = new Map<string, boolean>()
+const showCache = new Map<string, Show | null>()
 
 const visionCacheKey = (endpoint: string, tag: Tag) => `${endpointOf(endpoint)}|${tag.name}|${tag.digest ?? ""}`
 
@@ -218,17 +218,15 @@ const isVisionModel = (show: Show | undefined): boolean => {
   return show.model_info?.["vision"] === true
 }
 
-const showVision = (endpoint: string, tag: Tag) =>
-  Effect.sync(() => visionCache.get(visionCacheKey(endpoint, tag))).pipe(
+const showMetadata = (endpoint: string, tag: Tag) =>
+  Effect.sync(() => showCache.get(visionCacheKey(endpoint, tag))).pipe(
     Effect.flatMap((cached) => {
-      if (cached !== undefined) return Effect.succeed(cached)
+      if (cached !== undefined) return Effect.succeed(cached === null ? Option.none<Show>() : Option.some(cached))
       return show(tag.name, endpoint).pipe(
         Effect.option,
-        Effect.map((result) => {
-          const value = isVisionModel(Option.getOrUndefined(result))
-          visionCache.set(visionCacheKey(endpoint, tag), value)
-          return value
-        }),
+        Effect.tap((result) =>
+          Effect.sync(() => showCache.set(visionCacheKey(endpoint, tag), Option.getOrUndefined(result) ?? null)),
+        ),
       )
     }),
   )
@@ -244,12 +242,22 @@ export const syncCatalog = Effect.fn("OllamaDaemon.syncCatalog")(function* (
   input?: SyncCatalogInput,
 ) {
   const endpoint = input?.endpoint ?? DEFAULT_BASE_URL
+  // Drop cached /api/show metadata so freshly pulled models (or models whose
+  // capabilities changed) are re-probed instead of returning stale results.
+  showCache.clear()
   const tags = yield* models(endpoint)
   const url = `${endpointOf(endpoint)}/v1`
-  const visionFlags = yield* Effect.forEach(tags, (tag) => showVision(endpoint, tag), {
+  const metadata = yield* Effect.forEach(tags, (tag) => showMetadata(endpoint, tag), {
     concurrency: "unbounded",
   })
-  const vision = new Set(tags.filter((_, index) => visionFlags[index]).map((tag) => tag.name))
+  const vision = new Set(
+    tags.filter((_, index) => isVisionModel(Option.getOrUndefined(metadata[index]))).map((tag) => tag.name),
+  )
+  const tools = new Set(
+    tags
+      .filter((_, index) => Option.getOrUndefined(metadata[index])?.capabilities?.includes("tools"))
+      .map((tag) => tag.name),
+  )
   return yield* catalog.transform((draft) => {
     const providerID = ProviderV2.ID.make("ollama")
     draft.provider.update(providerID, (provider) => {
@@ -271,7 +279,7 @@ export const syncCatalog = Effect.fn("OllamaDaemon.syncCatalog")(function* (
         model.name = tag.name
         model.api = { id: ModelV2.ID.make(tag.name), type: "native", url, settings: {} }
         model.capabilities = {
-          tools: true,
+          tools: tools.has(tag.name),
           input: vision.has(tag.name) ? ["text", "image"] : ["text"],
           output: ["text"],
         }
